@@ -1,0 +1,3 @@
+# Android Studio genera local.properties con la ruta del SDK local.
+# Copiar y ajustar solo si se utiliza la consola.
+sdk.dir=C\:/Users/YAMALI/AppData/Local/Android/Sdk

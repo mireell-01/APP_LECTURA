@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="inicio_titulo">LectoAventura</string>
+    <string name="inicio_mensaje">Tu próxima aventura empieza con una lectura.</string>
+</resources>
