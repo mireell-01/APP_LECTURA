@@ -97,6 +97,12 @@ Se preparó una política HTTP únicamente en debug para `10.0.2.2`, `localhost`
 
 El adaptador de disponibilidad consulta `/health`, aplica tiempos máximos de conexión y lectura de cinco segundos, no sigue redirecciones y limita la respuesta a 4096 bytes. Solo considera disponible una respuesta HTTP 200 con `status=ok` y `service=backend-lectura`. Una comprobación satisfactoria no equivale a una sesión autenticada.
 
+El acceso del estudiante utiliza `AccesoEstudianteRepository`, los casos de uso `BuscarAula` y `EntrarEstudiante`, el adaptador HTTP y un ViewModel independiente del adulto. Consulta el aula, autentica el PIN y confirma la identidad mediante `/auth/me`. El token queda en memoria del adaptador; el estado de presentación recibe únicamente el perfil y la duración. La vigencia se comprueba también al reanudar la actividad. El contrato y la ejecución por USB están en [ACCESO_ESTUDIANTE.md](ACCESO_ESTUDIANTE.md). La propiedad Gradle `lecturaApiBaseUrl` permite configurar el servidor debug.
+
+## IAM integrado
+
+La revisión actual está en [IAM_COMPLETO.md](IAM_COMPLETO.md). El adaptador adulto incorpora `GestionIamRepository`, validado por `GestionarIam`, para registro, recuperación, consentimientos, perfiles, MFA y solicitudes de datos. Las cookies rotativas permanecen privadas en memoria tanto para adultos como estudiantes. La única persistencia de acceso es el dispositivo familiar, cifrado con Android Keystore y excluido de copias. Los ViewModels separan vigencia del token e inactividad; comprueban también el reloj monotónico al reanudar. Esta revisión sustituye la limitación anterior de renovación no implementada.
+
 ## Herramientas
 
 - Kotlin 2.3.0 y Compose Compiler de la misma versión.

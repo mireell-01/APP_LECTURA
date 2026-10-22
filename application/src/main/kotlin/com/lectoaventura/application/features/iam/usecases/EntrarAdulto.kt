@@ -10,7 +10,7 @@ class EntrarAdulto(private val repository: AccesoAdultoRepository) {
         val email = correo.trim()
         if (email.length > 254 || !Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(email) ||
             contrasena.isEmpty() || contrasena.length > 128 ||
-            (codigoMfa.isNotEmpty() && !Regex("^[0-9]{6}$").matches(codigoMfa))) {
+            (codigoMfa.isNotEmpty() && !Regex("^([0-9]{6}|[a-f0-9]{24})$").matches(codigoMfa))) {
             return ResultadoAcceso.Fallo(ErrorAcceso.DATOS_INVALIDOS)
         }
         return repository.entrar(email, contrasena, codigoMfa)

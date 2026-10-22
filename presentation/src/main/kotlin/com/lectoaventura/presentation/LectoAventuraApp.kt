@@ -1,6 +1,14 @@
 package com.lectoaventura.presentation
 
 import androidx.compose.runtime.Composable
+import com.lectoaventura.presentation.features.iam.screens.CuentaEstudianteScreen
+import com.lectoaventura.domain.features.iam.AventuraEducativa
+import androidx.compose.runtime.key
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import com.lectoaventura.presentation.features.iam.screens.AccesoEstudianteScreen
+import com.lectoaventura.presentation.features.iam.state.EstadoEstudiante
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -12,6 +20,20 @@ import com.lectoaventura.presentation.features.iam.state.EstadoAcceso
 import androidx.compose.ui.tooling.preview.Preview
 import com.lectoaventura.presentation.features.inicio.screens.InicioScreen
 import com.lectoaventura.presentation.theme.LectoAventuraTheme
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.lectoaventura.domain.features.iam.*
+import com.lectoaventura.presentation.features.iam.screens.FormularioIam
+import com.lectoaventura.presentation.features.iam.screens.FormularioIamScreen
+import com.lectoaventura.presentation.features.iam.screens.PanelIamScreen
+import com.lectoaventura.presentation.features.iam.state.EstadoGestionIam
 
 @Composable
 fun LectoAventuraApp(
@@ -21,23 +43,78 @@ fun LectoAventuraApp(
     onEntrar: (String, String, String) -> Unit = { _, _, _ -> },
     onSalir: () -> Unit = {},
     onLimpiarAcceso: () -> Unit = {},
+    estudiante: EstadoEstudiante = EstadoEstudiante(),
+    onElegirPerfil: (String) -> Unit = {},
+    onEntrarEstudiante: (String) -> Unit = {},
+    onVolverEstudiante: () -> Boolean = { true },
+    onLimpiarEstudiante: () -> Unit = {},
+    onSalirEstudiante: () -> Unit = {},
+    gestionIam: EstadoGestionIam = EstadoGestionIam(),
+    onGestionIam: (SolicitudIam) -> Unit = {},
+    onLimpiarGestion: () -> Unit = {},
+    onBuscarFamilia: () -> Unit = {},
+    onAccederCuenta: (String, String, Int?) -> Unit = { _, _, _ -> },
+    aventura: AventuraEducativa = AventuraEducativa(),
+    cargandoAventura: Boolean = false,
+    errorAventura: String? = null,
+    onReintentarAventura: () -> Unit = {},
 ) {
+    var formularioIam by remember { mutableStateOf<FormularioIam?>(null) }
     var acceso by rememberSaveable { mutableStateOf<String?>(null) }
-    BackHandler(enabled = acceso != null && estadoAcceso.sesion == null) {
+    var avisoModulo by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = acceso != null && acceso != "ESTUDIANTE" && estadoAcceso.sesion == null) {
         if (!estadoAcceso.cargando) { acceso = null; onLimpiarAcceso() }
     }
     LectoAventuraTheme {
         val sesion = estadoAcceso.sesion
-        if (sesion != null) {
-            SesionScreen(sesion, estadoAcceso.cargando, onSalir = { acceso = null; onSalir() })
-        } else if (acceso == null) {
-            InicioScreen(onSeleccionar = { onLimpiarAcceso(); acceso = it },
-                estadoServicio = estadoServicio, onReintentar = onReintentar,
-                mensajeAcceso = estadoAcceso.mensaje)
+        val sesionEstudiante = estudiante.sesion
+        if (sesionEstudiante != null) {
+            key(sesionEstudiante.perfil.id) {
+                InicioScreen(onSeleccionar = { avisoModulo = true }, perfilEstudiante = sesionEstudiante.perfil,
+                    aventura = aventura, cargandoAventura = cargandoAventura,
+                    errorAventura = errorAventura, onReintentarAventura = onReintentarAventura,
+                    cerrandoSesion = estudiante.cargando, onSalirEstudiante = { acceso = null; onSalirEstudiante() })
+            }
         } else {
-            AccesoScreen(tipo = requireNotNull(acceso),
-                onVolver = { acceso = null; onLimpiarAcceso() },
-                estado = estadoAcceso, onEntrar = onEntrar)
+            CuentaEstudianteScreen(estudiante, onAccederCuenta, onLimpiarEstudiante)
+        }
+        if (avisoModulo) AlertDialog(onDismissRequest = { avisoModulo = false },
+            title = { Text("¡Ya estás dentro!") },
+            text = { Text("Tu acceso está listo. Las lecturas, actividades y logros se habilitarán en los siguientes módulos.") },
+            confirmButton = { TextButton(onClick = { avisoModulo = false }) { Text("Entendido") } })
+    }
+}
+
+@Composable
+private fun LoginScreen(
+    onSeleccionar: (String) -> Unit,
+    estadoServicio: String,
+    onReintentar: () -> Unit,
+    mensajeAcceso: String?,
+) {
+    Surface(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Spacer(Modifier.height(24.dp))
+            Text("LectoAventura", style = MaterialTheme.typography.headlineLarge)
+            Text("Iniciar sesión", style = MaterialTheme.typography.headlineMedium)
+            Text("Entra con tu perfil de estudiante para comenzar a leer.")
+            listOf(
+                "ESTUDIANTE" to "Soy estudiante",
+            ).forEach { (tipo, nombre) ->
+                Button(onClick = { onSeleccionar(tipo) }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                    Text(nombre)
+                }
+            }
+            mensajeAcceso?.let { Text(it) }
+            if (estadoServicio.isNotEmpty()) {
+                Text(estadoServicio, style = MaterialTheme.typography.bodySmall)
+                TextButton(onClick = onReintentar, enabled = estadoServicio != "Comprobando conexión…") {
+                    Text("Comprobar conexión")
+                }
+            }
         }
     }
 }

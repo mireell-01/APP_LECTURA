@@ -24,12 +24,22 @@ La base existente utiliza MySQL, mientras el Word define PostgreSQL. Esta revisi
 
 Esto implementa el cliente de login adulto y cierre de sesión, prepara el inicio de RF-007 y dirige la sesión adulta por roles recibidos (RF-009). No se declara cumplimiento completo de los RF: faltan renovación, pruebas contra un backend real y aceptación, además de los flujos infantiles y paneles de negocio.
 
+## Actualización: IAM integrado
+
+Se implementaron los recorridos de cuenta, consentimiento, perfiles, MFA, dispositivo familiar, renovación y solicitudes de datos. El estado vigente, sus verificaciones y las dependencias para el cierre están en [IAM_COMPLETO.md](IAM_COMPLETO.md). Pasaron 27 pruebas Android y 28 backend; falta entrega de correo con el proveedor real y aceptación en el celular. Los apartados siguientes conservan la revisión histórica de la primera entrega y no sustituyen ese estado actualizado.
+
+## Actualización anterior: acceso del estudiante
+
+El acceso por aula ya está implementado: código, listado de alias/avatar, PIN y sesión confirmada por el servidor. Se conserva la separación dominio, aplicación, datos y presentación. Consulta [ACCESO_ESTUDIANTE.md](ACCESO_ESTUDIANTE.md) para el alcance actual y las instrucciones de instalación; esta actualización sustituye las referencias anteriores al flujo infantil pendiente.
+
+Pasaron 15 pruebas Android y 22 del backend, incluida la integración con MariaDB en una base temporal. El APK compiló y los análisis lint de app y presentación finalizaron correctamente. El servidor local está disponible; sigue pendiente la instalación y revisión visual de esta versión porque no hay celular conectado. La base principal está vacía: faltan los flujos para crear cuentas, aulas, consentimientos y perfiles reales, además del acceso familiar vinculado.
+
 ## Orden de implementación necesario
 
 | Etapa | Requisitos del Word | Trabajo pendiente |
 | --- | --- | --- |
 | 1 Identidad adulta | RF-001 a RF-004, RF-009 a RF-011 | Login adulto y cierre conectados; pendientes registro, verificación, recuperación, renovación, persistencia segura y aceptación con servidor real |
-| 2 Acceso infantil | RF-005 a RF-008, RF-071 | Consentimiento, perfiles, contexto de aula/dispositivo, avatares y PIN de cuatro dígitos; bloqueo en servidor |
+| 2 Acceso infantil | RF-005 a RF-008, RF-071 | Acceso por aula, alias/avatar y PIN conectado; pendientes administración de consentimientos/perfiles, dispositivo familiar y aceptación en celular |
 | 3 Biblioteca | RF-021 a RF-028 | Contenido revisado, versiones, oraciones con ID estable y filtros; API de biblioteca |
 | 4 Diagnóstico y aventura | RF-030 a RF-036 | Diagnóstico por edad, pausa/reanudación, mapa de cinco mundos y misiones |
 | 5 Lectura | RF-038 a RF-047 | Predicción, actividades, evidencia, justificación, pistas y guardado; corrección en servidor |

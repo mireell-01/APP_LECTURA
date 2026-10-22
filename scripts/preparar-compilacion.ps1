@@ -1,4 +1,10 @@
-param([switch]$SoloPruebas, [switch]$Lint, [switch]$Limpiar)
+param(
+    [switch]$SoloPruebas,
+    [switch]$SoloCompilar,
+    [switch]$Lint,
+    [switch]$Limpiar,
+    [string]$ApiBaseUrl = 'http://10.0.2.2:3000/api/v1'
+)
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot -Parent
 $tools = Join-Path $project '.tools'
@@ -34,12 +40,14 @@ if (!$SoloPruebas -and !(Test-Path -LiteralPath (Join-Path $sdk 'platforms/andro
 }
 Set-Location -LiteralPath $project
 if ($Lint) {
-    & rtk proxy .\gradlew.bat :app:lintDebug --console=plain
+    & rtk proxy .\gradlew.bat :app:lintDebug "-PlecturaApiBaseUrl=$ApiBaseUrl" --console=plain
+} elseif ($SoloCompilar) {
+    & rtk proxy .\gradlew.bat :app:assembleDebug :app:lintDebug "-PlecturaApiBaseUrl=$ApiBaseUrl" --console=plain
 } elseif ($SoloPruebas) {
-    & rtk proxy .\gradlew.bat :application:test --console=plain
+    & rtk proxy .\gradlew.bat :application:test :data:testDebugUnitTest --rerun-tasks --console=plain
 } elseif ($Limpiar) {
-    & rtk proxy .\gradlew.bat :app:clean :application:test :data:testDebugUnitTest :app:assembleDebug :app:lintDebug --no-watch-fs --console=plain
+    & rtk proxy .\gradlew.bat :app:clean :application:test :data:testDebugUnitTest :app:assembleDebug :app:lintDebug "-PlecturaApiBaseUrl=$ApiBaseUrl" --no-watch-fs --console=plain
 } else {
-    & rtk proxy .\gradlew.bat :application:test :data:testDebugUnitTest :app:assembleDebug :app:lintDebug --console=plain
+    & rtk proxy .\gradlew.bat :application:test :data:testDebugUnitTest :app:assembleDebug :app:lintDebug "-PlecturaApiBaseUrl=$ApiBaseUrl" --console=plain
 }
 exit $LASTEXITCODE

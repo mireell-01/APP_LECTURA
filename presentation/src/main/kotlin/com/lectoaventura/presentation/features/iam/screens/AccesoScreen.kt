@@ -15,19 +15,20 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 
-/** Formularios de RF-003 y contexto previo de RF-007; sin autenticación local. */
+/** Acceso adulto RF-003. El flujo infantil vive en AccesoEstudianteScreen. */
 @Composable
 fun AccesoScreen(
     tipo: String,
     onVolver: () -> Unit,
     estado: EstadoAcceso = EstadoAcceso(),
     onEntrar: (String, String, String) -> Unit = { _, _, _ -> },
+    onFormulario: (FormularioIam) -> Unit = {},
 ) {
     // Las credenciales solo viven en memoria; no se guardan en el estado restaurable.
     var correo by remember { mutableStateOf("") }
     var contrasena by remember { mutableStateOf("") }
-    var codigo by remember { mutableStateOf("") }
     var codigoMfa by remember { mutableStateOf("") }
+    var usarRecuperacion by remember { mutableStateOf(false) }
     var enviado by remember { mutableStateOf(false) }
     var aviso by remember { mutableStateOf<String?>(null) }
     val correoValido = Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(correo.trim())
@@ -38,26 +39,10 @@ fun AccesoScreen(
         ) {
             TextButton(onClick = onVolver, enabled = !estado.cargando) { Text("Volver") }
             Text(when (tipo) {
-                "ESTUDIANTE" -> "Comienza tu aventura"
                 "DOCENTE" -> "Acceso docente"
                 else -> "Acceso familiar"
             }, style = MaterialTheme.typography.headlineMedium)
-            if (tipo == "ESTUDIANTE") {
-                Text("Escribe el código de aula que te dio tu docente. Después podrás elegir tu avatar y escribir tu PIN.")
-                OutlinedTextField(
-                    value = codigo,
-                    onValueChange = { codigo = it; aviso = null },
-                    label = { Text("Código de aula") },
-                    singleLine = true, isError = enviado && codigo.isBlank(),
-                    supportingText = { if (enviado && codigo.isBlank()) Text("Escribe el código de tu aula.") },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Button(onClick = {
-                    enviado = true
-                    if (codigo.isNotBlank()) aviso = "Todavía no podemos comprobar tu aula. El servicio de acceso está pendiente de conexión."
-                }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text("Buscar mi aula") }
-                Text("¿Lees desde casa? Pide a tu familiar que entre con su cuenta y vincule este dispositivo.")
-            } else {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text("Entra con tu cuenta para acompañar el aprendizaje.")
                 OutlinedTextField(
                     value = correo,
@@ -81,22 +66,25 @@ fun AccesoScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (estado.requiereMfa) {
+                    TextButton(onClick = { usarRecuperacion = !usarRecuperacion; codigoMfa = "" }, enabled = !estado.cargando) {
+                        Text(if (usarRecuperacion) "Usar autenticador" else "Usar código de recuperación")
+                    }
                     OutlinedTextField(
                         value = codigoMfa,
-                        onValueChange = { if (it.length <= 6 && it.all { c -> c in '0'..'9' }) codigoMfa = it },
-                        label = { Text("Código del autenticador") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        onValueChange = { if (it.length <= (if (usarRecuperacion) 24 else 6) && it.all { c -> c in '0'..'9' || (usarRecuperacion && c in 'a'..'f') }) codigoMfa = it },
+                        label = { Text(if (usarRecuperacion) "Código de recuperación" else "Código del autenticador") },
+                        keyboardOptions = KeyboardOptions(keyboardType = if (usarRecuperacion) KeyboardType.Password else KeyboardType.NumberPassword),
                         visualTransformation = PasswordVisualTransformation(),
                         singleLine = true,
                         enabled = !estado.cargando,
-                        isError = enviado && codigoMfa.length != 6,
-                        supportingText = { if (enviado && codigoMfa.length != 6) Text("Escribe los seis dígitos.") },
+                        isError = enviado && codigoMfa.length != (if (usarRecuperacion) 24 else 6),
+                        supportingText = { Text(if (usarRecuperacion) "Código de 24 caracteres, de un solo uso." else "Escribe los seis dígitos.") },
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 Button(onClick = {
                     enviado = true
-                    if (correoValido && contrasena.isNotEmpty() && (!estado.requiereMfa || codigoMfa.length == 6)) {
+                    if (correoValido && contrasena.isNotEmpty() && (!estado.requiereMfa || codigoMfa.length == (if (usarRecuperacion) 24 else 6))) {
                         onEntrar(correo.trim(), contrasena, codigoMfa)
                     }
                 }, enabled = !estado.cargando,
@@ -109,6 +97,11 @@ fun AccesoScreen(
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
             aviso?.let { Card(Modifier.fillMaxWidth()) { Text(it, Modifier.padding(16.dp)) } }
+            TextButton(onClick = { onFormulario(FormularioIam.REGISTRO) }, enabled = !estado.cargando) { Text("Crear una cuenta") }
+            TextButton(onClick = { onFormulario(FormularioIam.VERIFICAR) }, enabled = !estado.cargando) { Text("Verificar mi correo") }
+            TextButton(onClick = { onFormulario(FormularioIam.REENVIAR) }, enabled = !estado.cargando) { Text("Reenviar correo de verificación") }
+            TextButton(onClick = { onFormulario(FormularioIam.RECUPERAR) }, enabled = !estado.cargando) { Text("Olvidé mi contraseña") }
+            TextButton(onClick = { onFormulario(FormularioIam.RESTABLECER) }, enabled = !estado.cargando) { Text("Ya tengo un código de recuperación") }
         }
     }
 }

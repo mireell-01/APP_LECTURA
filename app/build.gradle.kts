@@ -18,7 +18,9 @@ android {
 
     buildTypes {
         debug {
-            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:3000/api/v1\"")
+            val apiUrl = providers.gradleProperty("lecturaApiBaseUrl").getOrElse("http://10.0.2.2:3000/api/v1")
+            require(Regex("https?://[A-Za-z0-9.:-]+/api/v1").matches(apiUrl))
+            buildConfigField("String", "API_BASE_URL", "\"$apiUrl\"")
         }
         release {
             // Sin host de producción confirmado no se hace una llamada real.
