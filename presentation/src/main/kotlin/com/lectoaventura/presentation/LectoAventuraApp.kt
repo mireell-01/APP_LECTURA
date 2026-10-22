@@ -54,6 +54,7 @@ fun LectoAventuraApp(
     onLimpiarGestion: () -> Unit = {},
     onBuscarFamilia: () -> Unit = {},
     onAccederCuenta: (String, String, Int?) -> Unit = { _, _, _ -> },
+    onRecuperarEstudiante: (String) -> Unit = {},
     aventura: AventuraEducativa = AventuraEducativa(),
     cargandoAventura: Boolean = false,
     errorAventura: String? = null,
@@ -75,8 +76,24 @@ fun LectoAventuraApp(
                     errorAventura = errorAventura, onReintentarAventura = onReintentarAventura,
                     cerrandoSesion = estudiante.cargando, onSalirEstudiante = { acceso = null; onSalirEstudiante() })
             }
+        } else if (acceso == "FAMILIAR") {
+            val sesionFamiliar = estadoAcceso.sesion
+            when {
+                sesionFamiliar != null -> PanelIamScreen(sesionFamiliar, gestionIam, onGestionIam, onLimpiarGestion) {
+                    acceso = null
+                    onSalir()
+                    onLimpiarEstudiante()
+                }
+                formularioIam != null -> FormularioIamScreen(formularioIam!!, RolAdulto.FAMILIAR, gestionIam,
+                    onEnviar = onGestionIam, onVolver = { formularioIam = null; onLimpiarGestion() })
+                else -> AccesoScreen("FAMILIAR", onVolver = { acceso = null; onLimpiarAcceso() },
+                    estado = estadoAcceso, onEntrar = onEntrar, onFormulario = { formularioIam = it })
+            }
         } else {
-            CuentaEstudianteScreen(estudiante, onAccederCuenta, onLimpiarEstudiante)
+            CuentaEstudianteScreen(estudiante, onAccederCuenta, onLimpiarEstudiante, onRecuperarEstudiante) {
+                formularioIam = null
+                acceso = "FAMILIAR"
+            }
         }
         if (avisoModulo) AlertDialog(onDismissRequest = { avisoModulo = false },
             title = { Text("¡Ya estás dentro!") },

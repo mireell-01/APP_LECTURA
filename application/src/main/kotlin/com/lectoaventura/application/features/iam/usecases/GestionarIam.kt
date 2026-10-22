@@ -20,6 +20,7 @@ class GestionarIam(private val repository: GestionIamRepository) {
             is SolicitudIam.Revocar -> id(s.id)
             is SolicitudIam.CrearPerfil -> s.alias.trim().length in 2..60 && s.anio in 2000..2200 && s.mes in 1..12 &&
                 Regex("[A-Z0-9_-]{1,60}").matches(s.avatar) && pin(s.pin) && id(s.consentimiento)
+            is SolicitudIam.VincularCuentaEstudiante -> s.aceptado && Regex("^[a-z0-9_]{3,30}$").matches(s.usuario.trim().lowercase()) && Regex("^[A-Za-z0-9._-]{1,40}$").matches(s.versionPolitica)
             is SolicitudIam.CambiarPin -> id(s.id) && pin(s.pin)
             is SolicitudIam.ConfigurarMfa -> s.password.length in 1..128
             is SolicitudIam.ActivarMfa -> Regex("[0-9]{6}").matches(s.codigo)

@@ -17,6 +17,7 @@ sealed interface SolicitudIam {
     data class Consentir(val tipo: String, val version: String, val evidencia: String, val institucion: String, val aceptado: Boolean) : SolicitudIam
     data class Revocar(val id: String) : SolicitudIam
     data class CrearPerfil(val alias: String, val anio: Int, val mes: Int, val avatar: String, val pin: String, val consentimiento: String) : SolicitudIam
+    data class VincularCuentaEstudiante(val usuario: String, val versionPolitica: String, val aceptado: Boolean) : SolicitudIam
     data class CambiarPin(val id: String, val pin: String) : SolicitudIam
     data class ConfigurarMfa(val password: String) : SolicitudIam
     data class ActivarMfa(val codigo: String) : SolicitudIam

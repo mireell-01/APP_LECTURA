@@ -23,6 +23,7 @@ sealed interface ResultadoEstudiante<out T> {
 interface AccesoEstudianteRepository {
     fun registrar(usuario: String, password: String, edad: Int): ResultadoEstudiante<Unit> = ResultadoEstudiante.Fallo(ErrorEstudiante.RESPUESTA_INVALIDA)
     fun entrarCuenta(usuario: String, password: String): ResultadoEstudiante<SesionEstudiante> = ResultadoEstudiante.Fallo(ErrorEstudiante.RESPUESTA_INVALIDA)
+    fun solicitarRecuperacion(usuario: String): ResultadoEstudiante<Unit> = ResultadoEstudiante.Fallo(ErrorEstudiante.RESPUESTA_INVALIDA)
     /** Operaciones bloqueantes; tokens y PIN nunca se exponen en el estado de UI. */
     fun buscarAula(codigo: String): ResultadoEstudiante<AulaAcceso>
     fun buscarFamilia(): ResultadoEstudiante<AulaAcceso> = ResultadoEstudiante.Fallo(ErrorEstudiante.CREDENCIALES_INVALIDAS)

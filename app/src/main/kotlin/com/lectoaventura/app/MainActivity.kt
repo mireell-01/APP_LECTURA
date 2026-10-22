@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     onLimpiarGestion = accesoViewModel::limpiarGestion,
                     onBuscarFamilia = estudianteViewModel::buscarFamilia,
                     onAccederCuenta = estudianteViewModel::accederCuenta,
+                    onRecuperarEstudiante = estudianteViewModel::solicitarRecuperacion,
                     aventura = aventura,
                     cargandoAventura = cargandoAventura,
                     errorAventura = errorAventura,

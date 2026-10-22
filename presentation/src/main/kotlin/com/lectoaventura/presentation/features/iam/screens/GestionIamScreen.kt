@@ -23,6 +23,7 @@ import com.lectoaventura.presentation.features.iam.state.EstadoGestionIam
 enum class FormularioIam(val titulo: String) {
     REGISTRO("Crear cuenta"), VERIFICAR("Verificar correo"), REENVIAR("Reenviar verificación"), RECUPERAR("Recuperar acceso"),
     RESTABLECER("Nueva contraseña"), CONSENTIMIENTO("Registrar autorización"), PERFIL("Crear perfil"),
+    VINCULAR_CUENTA("Vincular cuenta de estudiante"),
     PIN("Cambiar PIN"), MFA("Activar autenticador")
 }
 
@@ -37,7 +38,7 @@ internal fun MensajeIam(estado: EstadoGestionIam) {
 fun FormularioIamScreen(formulario: FormularioIam, rol: RolAdulto, estado: EstadoGestionIam,
     perfil: PerfilGestionIam? = null, onEnviar: (SolicitudIam) -> Unit, onVolver: () -> Unit) {
     // Contraseñas, códigos y PIN no se guardan en Bundle ni almacenamiento local.
-    val campos = remember(formulario) { mutableStateMapOf<String, String>() }
+    val campos = remember(formulario) { mutableStateMapOf("version" to "menores-v1") }
     var aceptado by remember(formulario) { mutableStateOf(false) }
     var consentimiento by remember { mutableStateOf("") }
     var avatar by remember { mutableStateOf("BUHO") }
@@ -86,6 +87,14 @@ fun FormularioIamScreen(formulario: FormularioIam, rol: RolAdulto, estado: Estad
                     if (rol == RolAdulto.DOCENTE) campo("institucion", "Identificador de tu institución", max = 36)
                     Row { Checkbox(checked = aceptado, onCheckedChange = { aceptado = it }, enabled = !estado.cargando)
                         Text("Confirmo que cuento con la autorización indicada para el tratamiento de los datos del estudiante.") }
+                }
+                FormularioIam.VINCULAR_CUENTA -> {
+                    Text("Escribe el usuario de la cuenta ya creada por el estudiante. No se cambiará su contraseña, perfil ni avatar.")
+                    campo("usuario", "Usuario del estudiante", max = 30)
+                    Text("Aviso para familias · menores-v1")
+                    Text("Se guardan el usuario, la contraseña protegida, la edad en años, el avatar y el registro del consentimiento. El correo del adulto se almacena en su cuenta y se usa para verificarla y enviar instrucciones de recuperación. Desde la cuenta familiar puedes solicitar acceso o eliminación de los datos y revocar este consentimiento.")
+                    Row { Checkbox(checked = aceptado, onCheckedChange = { aceptado = it }, enabled = !estado.cargando)
+                        Text("Confirmo que soy su adulto responsable, he leído este aviso y doy mi consentimiento para vincular la cuenta y gestionar su recuperación de acceso.") }
                 }
                 FormularioIam.PERFIL -> {
                     Text("Usa un alias. No incluyas apellidos, documento de identidad ni correo del menor.")
@@ -145,6 +154,7 @@ fun FormularioIamScreen(formulario: FormularioIam, rol: RolAdulto, estado: Estad
                     FormularioIam.RESTABLECER -> SolicitudIam.Restablecer(v("token").trim(), v("password"))
                     FormularioIam.CONSENTIMIENTO -> SolicitudIam.Consentir(if (rol == RolAdulto.FAMILIAR) "PARENTAL" else "INSTITUCIONAL", v("version"), v("evidencia"), v("institucion").trim(), aceptado)
                     FormularioIam.PERFIL -> SolicitudIam.CrearPerfil(v("alias"), v("anio").toIntOrNull() ?: 0, v("mes").toIntOrNull() ?: 0, avatar, v("pin"), consentimiento)
+                    FormularioIam.VINCULAR_CUENTA -> SolicitudIam.VincularCuentaEstudiante(v("usuario"), "menores-v1", aceptado)
                     FormularioIam.PIN -> SolicitudIam.CambiarPin(perfil?.id.orEmpty(), v("pin"))
                     FormularioIam.MFA -> if (estado.secretoMfa == null) SolicitudIam.ConfigurarMfa(v("password")) else SolicitudIam.ActivarMfa(v("codigo"))
                 }
@@ -221,6 +231,7 @@ fun PanelIamScreen(sesion: SesionAdulto, estado: EstadoGestionIam, onEnviar: (So
             } } }
             if (errorDescarga) Text("No se pudo abrir la descarga. Revisa que haya un navegador disponible.")
             if (rol == RolAdulto.FAMILIAR) {
+                OutlinedButton(onClick = { abrir(FormularioIam.VINCULAR_CUENTA) }, enabled = !estado.cargando) { Text("Vincular una cuenta de estudiante") }
                 OutlinedButton(onClick = { onEnviar(SolicitudIam.VincularDispositivo) }, enabled = !estado.cargando) { Text("Vincular este celular para leer en casa") }
                 TextButton(onClick = { onEnviar(SolicitudIam.DesvincularDispositivo) }, enabled = !estado.cargando) { Text("Quitar vinculación de esta aplicación") }
             }

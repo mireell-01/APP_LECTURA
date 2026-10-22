@@ -1,6 +1,8 @@
 package com.lectoaventura.data.features.aventura
 
 import com.lectoaventura.domain.features.iam.*
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
@@ -16,9 +18,8 @@ class HttpAventuraRepository(private val baseUrl: String) {
             setRequestProperty("Accept", "application/json")
         }
         try {
-            require(connection.responseCode == 200)
-            val bytes = connection.inputStream.use { it.readNBytes(1_000_001) }
-            require(bytes.size <= 1_000_000)
+            require(connection.responseCode == HttpURLConnection.HTTP_OK)
+            val bytes = connection.inputStream.use { it.readLimitedTo(MAX_RESPUESTA_BYTES) }
             val root = JSONObject(String(bytes, Charsets.UTF_8))
             val worlds = root.getJSONArray("mundos")
             require(worlds.length() <= 20)
@@ -43,5 +44,30 @@ class HttpAventuraRepository(private val baseUrl: String) {
                     })
             })
         } finally { connection.disconnect() }
+    }
+
+    private companion object {
+        const val MAX_RESPUESTA_BYTES = 1_000_000
+    }
+}
+
+internal fun InputStream.readLimitedTo(maxBytes: Int): ByteArray {
+    require(maxBytes >= 0)
+    val output = ByteArrayOutputStream(minOf(maxBytes, 8_192))
+    val buffer = ByteArray(8_192)
+    var total = 0
+    while (true) {
+        val cantidad = read(buffer, 0, minOf(buffer.size, maxBytes - total + 1))
+        if (cantidad < 0) return output.toByteArray()
+        if (cantidad == 0) {
+            val byte = read()
+            if (byte < 0) return output.toByteArray()
+            if (++total > maxBytes) throw IllegalArgumentException("Respuesta excede el límite permitido")
+            output.write(byte)
+        } else {
+            total += cantidad
+            if (total > maxBytes) throw IllegalArgumentException("Respuesta excede el límite permitido")
+            output.write(buffer, 0, cantidad)
+        }
     }
 }

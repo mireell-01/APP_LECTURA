@@ -84,6 +84,11 @@ internal class HttpGestionIamRepository(private val baseUrl: String, private val
                     .put("mesNacimiento", s.mes).put("avatarCodigo", s.avatar).put("pin", s.pin).put("consentimientoId", s.consentimiento))
                 DatosIam("Perfil creado. Guarda el PIN en un lugar seguro; no se puede consultar después.")
             }
+            is SolicitudIam.VincularCuentaEstudiante -> {
+                post("estudiantes/vincular-cuenta", JSONObject().put("usuario", s.usuario.trim().lowercase())
+                    .put("versionPolitica", s.versionPolitica.trim()).put("aceptado", s.aceptado))
+                DatosIam("Cuenta vinculada. El estudiante puede seguir entrando con su usuario y contraseña; la recuperación llegará a tu correo verificado.")
+            }
             is SolicitudIam.CambiarPin -> {
                 post("estudiantes/${s.id}/restablecer-pin", JSONObject().put("pin", s.pin))
                 DatosIam("PIN actualizado. Las sesiones anteriores del estudiante quedaron cerradas.")

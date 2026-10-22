@@ -18,6 +18,11 @@ class HttpAccesoEstudianteRepository(private val baseUrl: String, private val di
     override fun entrarCuenta(usuario: String, password: String): ResultadoEstudiante<SesionEstudiante> =
         autenticar(JSONObject().put("usuario", usuario).put("password", password), "", "", "auth/estudiante/acceso")
 
+    override fun solicitarRecuperacion(usuario: String): ResultadoEstudiante<Unit> = proteger {
+        pedir("auth/estudiante/recuperar", JSONObject().put("usuario", usuario), expected = 202)
+        Unit
+    }
+
     override fun buscarAula(codigo: String): ResultadoEstudiante<AulaAcceso> = proteger {
         val json = pedir("auth/estudiante/aula", JSONObject().put("codigoAula", codigo))
         val nombre = json.getString("nombre").also { require(it.isNotBlank() && it.length <= 100) }

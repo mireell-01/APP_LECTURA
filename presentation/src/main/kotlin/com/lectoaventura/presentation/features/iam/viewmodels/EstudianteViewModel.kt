@@ -105,7 +105,7 @@ class EstudianteViewModel(private val repository: AccesoEstudianteRepository) : 
         if (estado.cargando || estado.sesion != null) return
         val nombre = usuario.trim().lowercase(java.util.Locale.ROOT)
         if (!Regex("^[a-z0-9_]{3,30}$").matches(nombre) || password.isEmpty() || password.length > 128 ||
-            (edad != null && (edad !in 1..120 || password.length < 8))) {
+            (edad != null && (edad !in 6..12 || password.length < 8))) {
             estado = EstadoEstudiante(mensaje = "Revisa tu usuario, contraseña y edad.")
             return
         }
@@ -130,6 +130,26 @@ class EstudianteViewModel(private val repository: AccesoEstudianteRepository) : 
                     is ResultadoEstudiante.Fallo -> estado = EstadoEstudiante(mensaje =
                         (if (edad != null) "Cuenta creada. Vuelve a iniciar sesión. " else "") + mensaje(result.error))
                 }
+            }
+        }
+    }
+
+    fun solicitarRecuperacion(usuario: String) {
+        val nombre = usuario.trim().lowercase(java.util.Locale.ROOT)
+        if (estado.cargando || !Regex("^[a-z0-9_]{3,30}$").matches(nombre)) {
+            estado = estado.copy(mensaje = "Escribe tu nombre de usuario.")
+            return
+        }
+        estado = estado.copy(cargando = true, mensaje = null)
+        executor.execute {
+            val result = repository.solicitarRecuperacion(nombre)
+            publicar {
+                estado = EstadoEstudiante(mensaje = when (result) {
+                    is ResultadoEstudiante.Correcto -> "Si tu cuenta está vinculada, enviamos instrucciones a tu adulto responsable."
+                    is ResultadoEstudiante.Fallo -> if (result.error == ErrorEstudiante.SIN_CONEXION)
+                        "No pudimos conectar. Revisa la conexión y vuelve a intentarlo."
+                    else "No pudimos completar la solicitud. Vuelve a intentarlo."
+                })
             }
         }
     }

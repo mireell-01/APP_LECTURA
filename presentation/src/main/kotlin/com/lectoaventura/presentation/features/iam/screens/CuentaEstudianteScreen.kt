@@ -15,8 +15,9 @@ import androidx.compose.ui.unit.dp
 import com.lectoaventura.presentation.features.iam.state.EstadoEstudiante
 
 @Composable
-fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String, Int?) -> Unit, onLimpiar: () -> Unit) {
+fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String, Int?) -> Unit, onLimpiar: () -> Unit, onRecuperar: (String) -> Unit = {}, onConfigurarAdulto: () -> Unit = {}) {
     var registro by rememberSaveable { mutableStateOf(false) }
+    var recuperar by rememberSaveable { mutableStateOf(false) }
     var usuario by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var edad by remember { mutableStateOf("") }
@@ -29,13 +30,13 @@ fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String,
         Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("LectoAventura", style = MaterialTheme.typography.headlineLarge)
-            Text(if (registro) "Crear mi cuenta" else "Iniciar sesión", style = MaterialTheme.typography.headlineMedium)
-            Text(if (registro) "Solo necesitas un usuario, una contraseña y tu edad." else "Entra con tu usuario y contraseña para continuar tu aventura.")
+            Text(if (registro) "Crear mi cuenta" else if (recuperar) "Recuperar acceso" else "Iniciar sesión", style = MaterialTheme.typography.headlineMedium)
+            Text(if (registro) "Solo necesitas un usuario, una contraseña y tu edad." else if (recuperar) "Tu adulto responsable recibirá instrucciones en su correo verificado." else "Entra con tu usuario y contraseña para continuar tu aventura.")
             OutlinedTextField(value = usuario, onValueChange = { usuario = it; error = null },
                 label = { Text("Usuario") }, singleLine = true, enabled = !estado.cargando,
                 supportingText = { Text("De 3 a 30 letras, números o guion bajo. No uses tu nombre completo.") },
                 modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(value = password, onValueChange = { password = it; error = null },
+            if (!recuperar) OutlinedTextField(value = password, onValueChange = { password = it; error = null },
                 label = { Text("Contraseña") }, singleLine = true, enabled = !estado.cargando,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 visualTransformation = PasswordVisualTransformation(),
@@ -49,15 +50,28 @@ fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String,
                 val numero = edad.toIntOrNull()
                 error = when {
                     !Regex("^[a-z0-9_]{3,30}$").matches(nombre) -> "Usa entre 3 y 30 letras, números o guion bajo."
+                    recuperar -> null
                     password.length !in (if (registro) 8 else 1)..128 -> "Revisa la longitud de tu contraseña."
-                    registro && (numero == null || numero !in 1..120) -> "Escribe una edad válida entre 1 y 120 años."
+                    registro && (numero == null || numero !in 6..12) -> "La edad debe estar entre 6 y 12 años."
                     else -> null
                 }
-                if (error == null) { onAcceder(nombre, password, if (registro) numero else null); password = "" }
+                if (error == null) {
+                    if (recuperar) onRecuperar(nombre) else onAcceder(nombre, password, if (registro) numero else null)
+                    password = ""
+                }
             }, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-                Text(if (estado.cargando) "Un momento…" else if (registro) "Registrarme" else "Entrar")
+                Text(if (estado.cargando) "Un momento…" else if (recuperar) "Enviar instrucciones" else if (registro) "Registrarme" else "Entrar")
             }
-            TextButton(onClick = ::cambiarFormulario, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth()) {
+            if (!registro && !recuperar) TextButton(onClick = { recuperar = true; error = null; onLimpiar() }, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth()) {
+                Text("Olvidé mi contraseña")
+            }
+            if (recuperar) TextButton(onClick = { recuperar = false; error = null; onLimpiar() }, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth()) {
+                Text("Volver al inicio de sesión")
+            }
+            if (!registro && !recuperar) TextButton(onClick = onConfigurarAdulto, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth()) {
+                Text("Vincular adulto responsable (configuración inicial)")
+            }
+            if (!recuperar) TextButton(onClick = ::cambiarFormulario, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth()) {
                 Text(if (registro) "Ya tengo cuenta · Iniciar sesión" else "No tengo cuenta · Registrarme")
             }
         }
