@@ -30,6 +30,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lectoaventura.domain.features.iam.*
+import com.lectoaventura.domain.features.biblioteca.CuentoBiblioteca
+import com.lectoaventura.domain.features.biblioteca.EstadoBiblioteca
 import com.lectoaventura.presentation.features.iam.screens.FormularioIam
 import com.lectoaventura.presentation.features.iam.screens.FormularioIamScreen
 import com.lectoaventura.presentation.features.iam.screens.PanelIamScreen
@@ -59,6 +61,16 @@ fun LectoAventuraApp(
     cargandoAventura: Boolean = false,
     errorAventura: String? = null,
     onReintentarAventura: () -> Unit = {},
+    biblioteca: EstadoBiblioteca = EstadoBiblioteca(),
+    edadBiblioteca: Int? = null,
+    dificultadBiblioteca: Int? = null,
+    onFiltroBiblioteca: (Int?, Int?) -> Unit = { _, _ -> },
+    cuentoAbierto: CuentoBiblioteca? = null,
+    cargandoDetalleCuento: Boolean = false,
+    errorDetalleCuento: String? = null,
+    onAbrirCuento: (String) -> Unit = {},
+    onCerrarCuento: () -> Unit = {},
+    onReintentarDetalle: () -> Unit = {},
 ) {
     var formularioIam by remember { mutableStateOf<FormularioIam?>(null) }
     var acceso by rememberSaveable { mutableStateOf<String?>(null) }
@@ -74,6 +86,10 @@ fun LectoAventuraApp(
                 InicioScreen(onSeleccionar = { avisoModulo = true }, perfilEstudiante = sesionEstudiante.perfil,
                     aventura = aventura, cargandoAventura = cargandoAventura,
                     errorAventura = errorAventura, onReintentarAventura = onReintentarAventura,
+                    biblioteca = biblioteca, edadBiblioteca = edadBiblioteca, dificultadBiblioteca = dificultadBiblioteca,
+                    onFiltroBiblioteca = onFiltroBiblioteca, cuentoAbierto = cuentoAbierto,
+                    cargandoDetalleCuento = cargandoDetalleCuento, errorDetalleCuento = errorDetalleCuento,
+                    onAbrirCuento = onAbrirCuento, onCerrarCuento = onCerrarCuento, onReintentarDetalle = onReintentarDetalle,
                     cerrandoSesion = estudiante.cargando, onSalirEstudiante = { acceso = null; onSalirEstudiante() })
             }
         } else if (acceso == "FAMILIAR") {

@@ -98,4 +98,47 @@ class HttpAccesoEstudianteRepositoryTest {
         assertIs<ResultadoEstudiante.Correcto<*>>(repo.entrar("ABC234", id, "5826"))
         assertFalse(repo.salir()); assertTrue(repo.salir()); assertEquals(3, server.requestCount)
     }
+
+    @Test fun `restaura sesion guardada y rota el token de renovacion`() {
+        val server = MockWebServer(); server.start()
+        val store = FakeTokenStore().apply { guardar("estudiante", "lectura_refresh=${"a".repeat(64)}") }
+        try {
+            server.enqueue(login().addHeader("Set-Cookie", "lectura_refresh=${"b".repeat(64)}; HttpOnly; SameSite=Strict"))
+            server.enqueue(me())
+            val repo = HttpAccesoEstudianteRepository(server.url("/api/v1").toString(), sesiones = store)
+            assertTrue(repo.haySesionPersistida())
+            assertIs<ResultadoEstudiante.Correcto<SesionEstudiante>>(repo.renovar())
+            assertEquals("lectura_refresh=${"a".repeat(64)}", server.takeRequest().getHeader("Cookie"))
+            server.takeRequest()
+            assertEquals("lectura_refresh=${"b".repeat(64)}", store.leer("estudiante"))
+        } finally { server.shutdown() }
+    }
+
+    @Test fun `rechaza token persistido vencido y lo elimina sin reutilizarlo`() {
+        val server = MockWebServer(); server.start()
+        val store = FakeTokenStore().apply { guardar("estudiante", "lectura_refresh=${"a".repeat(64)}") }
+        try {
+            server.enqueue(MockResponse().setResponseCode(401).setBody("{}"))
+            val repo = HttpAccesoEstudianteRepository(server.url("/api/v1").toString(), sesiones = store)
+            assertEquals(ResultadoEstudiante.Fallo(ErrorEstudiante.CREDENCIALES_INVALIDAS), repo.renovar())
+            assertNull(store.leer("estudiante"))
+            assertEquals("lectura_refresh=${"a".repeat(64)}", server.takeRequest().getHeader("Cookie"))
+            assertEquals(1, server.requestCount)
+        } finally { server.shutdown() }
+    }
+
+    @Test fun `cierre de sesion borra el token persistido`() {
+        val server = MockWebServer(); server.start()
+        val store = FakeTokenStore()
+        try {
+            server.enqueue(login().addHeader("Set-Cookie", "lectura_refresh=${"a".repeat(64)}; HttpOnly"))
+            server.enqueue(me())
+            server.enqueue(MockResponse().setResponseCode(204))
+            val repo = HttpAccesoEstudianteRepository(server.url("/api/v1").toString(), sesiones = store)
+            assertIs<ResultadoEstudiante.Correcto<*>>(repo.entrarCuenta("luna", "ClavePrueba8"))
+            assertNotNull(store.leer("estudiante"))
+            assertTrue(repo.salir())
+            assertNull(store.leer("estudiante"))
+        } finally { server.shutdown() }
+    }
 }

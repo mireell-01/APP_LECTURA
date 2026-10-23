@@ -22,9 +22,13 @@ import com.lectoaventura.presentation.features.iam.viewmodels.AccesoViewModel
 import com.lectoaventura.data.features.iam.repositories.HttpAccesoAdultoRepository
 import com.lectoaventura.data.features.iam.repositories.HttpAccesoEstudianteRepository
 import com.lectoaventura.data.features.iam.repositories.DispositivoFamiliarSeguro
+import com.lectoaventura.data.features.iam.repositories.SesionRefreshCifrada
 import com.lectoaventura.presentation.features.iam.viewmodels.EstudianteViewModel
 import com.lectoaventura.data.features.aventura.HttpAventuraRepository
 import com.lectoaventura.domain.features.iam.AventuraEducativa
+import com.lectoaventura.data.features.biblioteca.HttpBibliotecaRepository
+import com.lectoaventura.domain.features.biblioteca.CuentoBiblioteca
+import com.lectoaventura.domain.features.biblioteca.EstadoBiblioteca
 
 class MainActivity : ComponentActivity() {
     private val networkExecutor = Executors.newSingleThreadExecutor()
@@ -32,15 +36,24 @@ class MainActivity : ComponentActivity() {
     private var aventura by mutableStateOf(AventuraEducativa())
     private var cargandoAventura by mutableStateOf(false)
     private var errorAventura by mutableStateOf<String?>(null)
+    private var biblioteca by mutableStateOf(EstadoBiblioteca())
+    private var filtroEdadBiblioteca by mutableStateOf<Int?>(null)
+    private var filtroDificultadBiblioteca by mutableStateOf<Int?>(null)
+    private var cuentoAbierto by mutableStateOf<CuentoBiblioteca?>(null)
+    private var versionCuentoSolicitada by mutableStateOf<String?>(null)
+    private var cargandoDetalleCuento by mutableStateOf(false)
+    private var errorDetalleCuento by mutableStateOf<String?>(null)
     private lateinit var accesoViewModel: AccesoViewModel
     private lateinit var estudianteViewModel: EstudianteViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val sesionesSeguras = SesionRefreshCifrada(applicationContext)
+        val dispositivoSeguro = DispositivoFamiliarSeguro(applicationContext)
         accesoViewModel = ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 require(modelClass == AccesoViewModel::class.java)
-                val repository = HttpAccesoAdultoRepository(BuildConfig.API_BASE_URL, DispositivoFamiliarSeguro(applicationContext))
+                val repository = HttpAccesoAdultoRepository(BuildConfig.API_BASE_URL, dispositivoSeguro, sesionesSeguras)
                 @Suppress("UNCHECKED_CAST")
                 return AccesoViewModel(repository, repository) as T
             }
@@ -49,7 +62,7 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 require(modelClass == EstudianteViewModel::class.java)
                 @Suppress("UNCHECKED_CAST")
-                return EstudianteViewModel(HttpAccesoEstudianteRepository(BuildConfig.API_BASE_URL, DispositivoFamiliarSeguro(applicationContext))) as T
+                return EstudianteViewModel(HttpAccesoEstudianteRepository(BuildConfig.API_BASE_URL, dispositivoSeguro, sesionesSeguras)) as T
             }
         })[EstudianteViewModel::class.java]
         enableEdgeToEdge(
@@ -81,11 +94,22 @@ class MainActivity : ComponentActivity() {
                     cargandoAventura = cargandoAventura,
                     errorAventura = errorAventura,
                     onReintentarAventura = ::cargarAventura,
+                    biblioteca = biblioteca,
+                    edadBiblioteca = filtroEdadBiblioteca,
+                    dificultadBiblioteca = filtroDificultadBiblioteca,
+                    onFiltroBiblioteca = ::cargarBiblioteca,
+                    cuentoAbierto = cuentoAbierto,
+                    cargandoDetalleCuento = cargandoDetalleCuento,
+                    errorDetalleCuento = errorDetalleCuento,
+                    onAbrirCuento = ::abrirCuento,
+                    onCerrarCuento = { cuentoAbierto = null; versionCuentoSolicitada = null; errorDetalleCuento = null },
+                    onReintentarDetalle = { versionCuentoSolicitada?.let(::abrirCuento) },
                 )
             }
         }
         comprobarServicio()
         cargarAventura()
+        cargarBiblioteca(null, null)
     }
 
     override fun onResume() {
@@ -129,6 +153,36 @@ class MainActivity : ComponentActivity() {
                 if (!isDestroyed && !isFinishing) {
                     resultado.onSuccess { aventura = it }.onFailure { errorAventura = "No se pudo cargar el contenido. Comprueba la conexión e inténtalo de nuevo." }
                     cargandoAventura = false
+                }
+            }
+        }
+    }
+
+    private fun cargarBiblioteca(edad: Int?, dificultad: Int?) {
+        filtroEdadBiblioteca = edad
+        filtroDificultadBiblioteca = dificultad
+        biblioteca = biblioteca.copy(cargando = true, error = null)
+        networkExecutor.execute {
+            val resultado = runCatching { HttpBibliotecaRepository(BuildConfig.API_BASE_URL).listar(edad, dificultad) }
+            runOnUiThread {
+                if (!isDestroyed && !isFinishing) biblioteca = resultado.fold(
+                    onSuccess = { EstadoBiblioteca(cuentos = it) },
+                    onFailure = { EstadoBiblioteca(error = "No se pudo cargar la biblioteca. Comprueba tu conexión y vuelve a intentarlo.") },
+                )
+            }
+        }
+    }
+
+    private fun abrirCuento(versionId: String) {
+        versionCuentoSolicitada = versionId
+        cargandoDetalleCuento = true
+        errorDetalleCuento = null
+        networkExecutor.execute {
+            val resultado = runCatching { HttpBibliotecaRepository(BuildConfig.API_BASE_URL).detalle(versionId) }
+            runOnUiThread {
+                if (!isDestroyed && !isFinishing) {
+                    resultado.onSuccess { cuentoAbierto = it }.onFailure { errorDetalleCuento = "No se pudo abrir el cuento. Comprueba tu conexión y vuelve a intentarlo." }
+                    cargandoDetalleCuento = false
                 }
             }
         }

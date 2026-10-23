@@ -18,6 +18,7 @@ interface AccesoAdultoRepository {
     /** Operaciones bloqueantes. El adaptador mantiene los secretos fuera de la UI. */
     fun entrar(correo: String, contrasena: String, codigoMfa: String): ResultadoAcceso
     fun renovar(): ResultadoAcceso = ResultadoAcceso.Fallo(ErrorAcceso.CREDENCIALES_INVALIDAS)
+    fun haySesionPersistida(): Boolean = false
     /** Borra la sesión local incluso si no es posible revocarla en el servidor. */
     fun salir(): Boolean
     fun olvidarSesion()

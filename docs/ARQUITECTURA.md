@@ -75,7 +75,7 @@ APP_LECTURA/
 
 Cada módulo prepara `src/test`; `app` también prepara `src/androidTest`. Los directorios sin implementación utilizan `.gitkeep` para conservarse en Git. La bienvenida permite seleccionar un tipo de acceso y abrir sus formularios. La comprobación de disponibilidad utiliza `ServicioRepository` y `EstadoServicio` en dominio, `ComprobarServicio` en application y `HttpServicioRepository` en data. `MainActivity` compone esas dependencias y ejecuta la petición en un executor fuera del hilo principal.
 
-El acceso adulto declara `AccesoAdultoRepository` y los resultados de sesión en dominio. `EntrarAdulto` valida la entrada antes de invocar el adaptador y `SalirAdulto` coordina el cierre. `HttpAccesoAdultoRepository` implementa el contrato del backend y mantiene el token privado en memoria. `AccesoViewModel`, en presentation, recibe el contrato por una factoría compuesta en app, conserva el estado al rotar y publica los resultados en el hilo principal. La UI no recibe contraseñas desde el servidor ni tokens. La autenticación infantil y los ViewModels de los paneles siguen pendientes.
+El acceso adulto declara `AccesoAdultoRepository` y los resultados de sesión en dominio. `EntrarAdulto` valida la entrada antes de invocar el adaptador y `SalirAdulto` coordina el cierre. `HttpAccesoAdultoRepository` mantiene el token de acceso en memoria y delega el token de renovación cifrado a Android Keystore. Al restaurar, el backend valida y rota el token antes de reconstruir la sesión. `AccesoViewModel`, en presentation, recibe el contrato por una factoría compuesta en app y publica resultados en el hilo principal. La UI no recibe contraseñas ni tokens.
 
 ## Convenciones de implementación
 

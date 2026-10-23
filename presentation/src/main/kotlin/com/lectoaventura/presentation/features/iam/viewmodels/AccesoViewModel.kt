@@ -18,7 +18,7 @@ import com.lectoaventura.application.features.iam.usecases.GestionarIam
 import com.lectoaventura.domain.features.iam.*
 import com.lectoaventura.presentation.features.iam.state.EstadoGestionIam
 
-/** Retiene la sesión en memoria al rotar; nunca guarda tokens en estado de Android. */
+/** Los tokens de acceso viven en memoria; el repositorio cifra la renovación con Android Keystore. */
 class AccesoViewModel(private val repository: AccesoAdultoRepository, gestionRepository: GestionIamRepository) : ViewModel() {
     private val gestionar = GestionarIam(gestionRepository)
     var gestion by mutableStateOf(EstadoGestionIam())
@@ -41,6 +41,32 @@ class AccesoViewModel(private val repository: AccesoAdultoRepository, gestionRep
         estado = EstadoAcceso(mensaje = "Tu sesión terminó. Vuelve a entrar.")
     }
     private val renovar = Runnable { renovarSesion() }
+    init { if (repository.haySesionPersistida()) restaurarSesion() }
+
+    private fun restaurarSesion() {
+        if (estado.cargando || estado.sesion != null || !repository.haySesionPersistida()) return
+        estado = EstadoAcceso(cargando = true)
+        executor.execute {
+            val resultado = repository.renovar()
+            if (cerrado) { repository.olvidarSesion(); return@execute }
+            publicar {
+                when (resultado) {
+                    is ResultadoAcceso.Correcto -> {
+                        gestion = EstadoGestionIam()
+                        estado = EstadoAcceso(sesion = resultado.sesion)
+                        ultimaActividad = 0L
+                        registrarActividad()
+                        programarRenovacion(resultado.sesion.duracionSegundos)
+                    }
+                    is ResultadoAcceso.Fallo -> estado = EstadoAcceso(
+                        mensaje = if (resultado.error == ErrorAcceso.SIN_CONEXION)
+                            "No pudimos comprobar tu sesión. Revisa tu conexión y vuelve a intentarlo."
+                        else "Tu sesión terminó. Vuelve a entrar.",
+                    )
+                }
+            }
+        }
+    }
 
     private fun programarRenovacion(segundos: Int) {
         venceEn = SystemClock.elapsedRealtime() + (segundos - 30).coerceAtLeast(1) * 1000L
@@ -66,7 +92,7 @@ class AccesoViewModel(private val repository: AccesoAdultoRepository, gestionRep
         estado = estado.copy(cargando = true)
         executor.execute {
             val resultado = repository.renovar()
-            if (cerrado) { repository.salir(); return@execute }
+            if (cerrado) { repository.olvidarSesion(); return@execute }
             publicar {
                 if (actual != revision) return@publicar
                 when (resultado) {
@@ -75,7 +101,13 @@ class AccesoViewModel(private val repository: AccesoAdultoRepository, gestionRep
                         estado = estado.copy(cargando = false, sesion = resultado.sesion)
                         programarRenovacion(resultado.sesion.duracionSegundos)
                     }
-                    is ResultadoAcceso.Fallo -> expirar.run()
+                    is ResultadoAcceso.Fallo -> {
+                        if (resultado.error == ErrorAcceso.SIN_CONEXION) {
+                            estado = estado.copy(cargando = false, mensaje = "No pudimos comprobar tu sesión. Revisa tu conexión.")
+                            venceEn = SystemClock.elapsedRealtime() + 30000L
+                            main.postDelayed(renovar, 30000L)
+                        } else expirar.run()
+                    }
                 }
             }
         }
@@ -130,7 +162,11 @@ class AccesoViewModel(private val repository: AccesoAdultoRepository, gestionRep
     }
 
     fun comprobarVigencia() {
-        if (estado.sesion == null || gestion.codigosRecuperacion != null) return
+        if (estado.sesion == null) {
+            if (!estado.cargando && repository.haySesionPersistida()) restaurarSesion()
+            return
+        }
+        if (gestion.codigosRecuperacion != null) return
         if (SystemClock.elapsedRealtime() - ultimaActividad >= 1800000L) expirar.run()
         else if (venceEn > 0 && SystemClock.elapsedRealtime() >= venceEn) renovarSesion()
     }

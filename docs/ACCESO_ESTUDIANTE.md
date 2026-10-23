@@ -8,7 +8,8 @@ La aplicación abre directamente los perfiles familiares vinculados a este celul
 - El acceso escolar por aula se conserva en el backend, pero la aplicación móvil ya no pide un código de aula.
 - El PIN se oculta, se limpia al enviar y no se guarda en el estado restaurable. El servidor decide el acceso y el bloqueo de intentos.
 - Al entrar se consulta `/auth/me` con el token para confirmar la identidad. El inicio muestra el alias y el avatar del estudiante.
-- Tokens solo en memoria del adaptador, sin exponerlos a Compose. Cierre remoto y borrado local incluso sin conexión. Al finalizar el proceso se requiere volver a entrar.
+- El token de acceso permanece solo en memoria y nunca se expone a Compose. El token de renovación se cifra con AES-GCM y una clave no exportable de Android Keystore; al iniciar la app, el cliente pide al backend una renovación rotativa antes de restaurar el acceso. No se almacena la contraseña. Cerrar sesión revoca la sesión y borra el token cifrado local incluso si falla la conexión.
+- Si el teléfono estuvo apagado demasiado tiempo, el servidor rechazará el token vencido y la app pedirá iniciar sesión. Si no hay conexión al abrir, el token cifrado se conserva para volver a comprobarlo al regresar la conexión, pero no se reutiliza un token de acceso vencido.
 - La sesión local respeta el tiempo de inactividad y el token del contexto familiar. Al volver del reposo se comprueba el tiempo transcurrido.
 - La portada conserva la ilustración del búho y la tarjeta «Bosque de las Palabras» de la referencia del usuario; el camino de lectura aparece debajo. Las actividades y el progreso real pertenecen a módulos posteriores; el camino no registra lecturas ni concede logros ficticios.
 

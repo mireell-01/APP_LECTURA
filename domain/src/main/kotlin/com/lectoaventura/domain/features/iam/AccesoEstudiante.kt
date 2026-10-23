@@ -29,6 +29,7 @@ interface AccesoEstudianteRepository {
     fun buscarFamilia(): ResultadoEstudiante<AulaAcceso> = ResultadoEstudiante.Fallo(ErrorEstudiante.CREDENCIALES_INVALIDAS)
     fun entrarFamilia(estudianteId: String, pin: String): ResultadoEstudiante<SesionEstudiante> = ResultadoEstudiante.Fallo(ErrorEstudiante.CREDENCIALES_INVALIDAS)
     fun renovar(): ResultadoEstudiante<SesionEstudiante> = ResultadoEstudiante.Fallo(ErrorEstudiante.SESION_VENCIDA)
+    fun haySesionPersistida(): Boolean = false
     fun entrar(codigo: String, estudianteId: String, pin: String): ResultadoEstudiante<SesionEstudiante>
     fun salir(): Boolean
     fun olvidarSesion()

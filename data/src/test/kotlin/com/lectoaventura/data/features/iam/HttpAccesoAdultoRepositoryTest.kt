@@ -63,4 +63,46 @@ class HttpAccesoAdultoRepositoryTest {
         assertTrue(repo.salir())
         assertEquals(2, server.requestCount)
     }
+
+    @Test fun `recupera sesion adulta usando token cifrado y guarda la rotacion`() {
+        val server = MockWebServer(); server.start()
+        val store = FakeTokenStore().apply { guardar("adulto", "lectura_refresh=${"a".repeat(64)}") }
+        try {
+            server.enqueue(respuestaLogin("FAMILIAR").addHeader("Set-Cookie", "lectura_refresh=${"b".repeat(64)}; HttpOnly"))
+            val repo = HttpAccesoAdultoRepository(server.url("/api/v1").toString(), sesiones = store)
+            assertTrue(repo.haySesionPersistida())
+            assertIs<ResultadoAcceso.Correcto>(repo.renovar())
+            val request = server.takeRequest()
+            assertEquals("/api/v1/auth/refresh", request.path)
+            assertEquals("lectura_refresh=${"a".repeat(64)}", request.getHeader("Cookie"))
+            assertEquals("lectura_refresh=${"b".repeat(64)}", store.leer("adulto"))
+        } finally { server.shutdown() }
+    }
+
+    @Test fun `token adulto vencido se elimina y no se vuelve a enviar`() {
+        val server = MockWebServer(); server.start()
+        val store = FakeTokenStore().apply { guardar("adulto", "lectura_refresh=${"a".repeat(64)}") }
+        try {
+            server.enqueue(MockResponse().setResponseCode(401).setBody("{}"))
+            val repo = HttpAccesoAdultoRepository(server.url("/api/v1").toString(), sesiones = store)
+            assertIs<ResultadoAcceso.Fallo>(repo.renovar())
+            assertNull(store.leer("adulto"))
+            assertEquals("lectura_refresh=${"a".repeat(64)}", server.takeRequest().getHeader("Cookie"))
+            assertEquals(1, server.requestCount)
+        } finally { server.shutdown() }
+    }
+
+    @Test fun `cierre adulto elimina token persistido`() {
+        val server = MockWebServer(); server.start()
+        val store = FakeTokenStore()
+        try {
+            server.enqueue(respuestaLogin("FAMILIAR").addHeader("Set-Cookie", "lectura_refresh=${"a".repeat(64)}; HttpOnly"))
+            server.enqueue(MockResponse().setResponseCode(204))
+            val repo = HttpAccesoAdultoRepository(server.url("/api/v1").toString(), sesiones = store)
+            assertIs<ResultadoAcceso.Correcto>(repo.entrar("a@b.pe", "clave", "012345"))
+            assertNotNull(store.leer("adulto"))
+            assertTrue(repo.salir())
+            assertNull(store.leer("adulto"))
+        } finally { server.shutdown() }
+    }
 }

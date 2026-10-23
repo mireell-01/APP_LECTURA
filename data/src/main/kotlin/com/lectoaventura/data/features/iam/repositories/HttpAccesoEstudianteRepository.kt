@@ -6,7 +6,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
 
-class HttpAccesoEstudianteRepository(private val baseUrl: String, private val dispositivo: DispositivoFamiliarStore? = null) : AccesoEstudianteRepository {
+class HttpAccesoEstudianteRepository(
+    private val baseUrl: String,
+    private val dispositivo: DispositivoFamiliarStore? = null,
+    private val sesiones: AlmacenTokenRefresh? = null,
+) : AccesoEstudianteRepository {
     @Volatile private var accessToken: String? = null
     @Volatile private var refreshCookie: String? = null
     private var perfilActualId: String? = null
@@ -51,12 +55,18 @@ class HttpAccesoEstudianteRepository(private val baseUrl: String, private val di
     }
 
     override fun renovar(): ResultadoEstudiante<SesionEstudiante> {
-        val cookie = refreshCookie ?: return ResultadoEstudiante.Fallo(ErrorEstudiante.SESION_VENCIDA)
-        val id = perfilActualId ?: return ResultadoEstudiante.Fallo(ErrorEstudiante.SESION_VENCIDA)
-        return autenticar(JSONObject(), id, "", "auth/refresh", cookie)
+        val cookie = refreshCookie ?: sesiones?.leer("estudiante") ?: return ResultadoEstudiante.Fallo(ErrorEstudiante.SESION_VENCIDA)
+        val result = autenticar(JSONObject(), perfilActualId.orEmpty(), "", "auth/refresh", cookie)
+        if (result is ResultadoEstudiante.Fallo && result.error in setOf(ErrorEstudiante.CREDENCIALES_INVALIDAS, ErrorEstudiante.SESION_VENCIDA)) {
+            sesiones?.borrar("estudiante")
+        }
+        return result
     }
 
+    override fun haySesionPersistida(): Boolean = sesiones?.leer("estudiante") != null
+
     private fun autenticar(contexto: JSONObject, estudianteId: String, pin: String, path: String = "auth/estudiante/login", cookie: String? = null): ResultadoEstudiante<SesionEstudiante> {
+        if (cookie == null) sesiones?.borrar("estudiante")
         olvidarSesion()
         val result = proteger {
             val body = if (path == "auth/estudiante/acceso") contexto else if (cookie == null) contexto.put("estudianteId", estudianteId).put("pin", pin) else JSONObject()
@@ -74,17 +84,27 @@ class HttpAccesoEstudianteRepository(private val baseUrl: String, private val di
             val me = pedir("auth/me", token = token)
             require(me.getString("id") == idConfirmado && me.getString("tipo") == "ESTUDIANTE")
             perfilActualId = idConfirmado
+            if (sesiones != null && refreshCookie == null) throw FalloHttp(ErrorEstudiante.RESPUESTA_INVALIDA)
+            refreshCookie?.let { sesiones?.guardar("estudiante", it) }
             SesionEstudiante(perfil(me), (segundos - 5).coerceAtLeast(1))
         }
-        if (result is ResultadoEstudiante.Fallo) salir()
+        if (result is ResultadoEstudiante.Fallo && cookie == null) salir()
+        if (result is ResultadoEstudiante.Fallo && cookie != null && result.error == ErrorEstudiante.RESPUESTA_INVALIDA) {
+            sesiones?.borrar("estudiante")
+        }
         return result
     }
 
     override fun salir(): Boolean {
-        val token = accessToken ?: return true
+        val token = accessToken
+        if (token == null) {
+            sesiones?.borrar("estudiante")
+            olvidarSesion()
+            return true
+        }
         return try { pedir("auth/logout", JSONObject(), token, 204); true }
         catch (_: Exception) { false }
-        finally { olvidarSesion() }
+        finally { olvidarSesion(); sesiones?.borrar("estudiante") }
     }
 
     override fun olvidarSesion() { accessToken = null; refreshCookie = null; perfilActualId = null }

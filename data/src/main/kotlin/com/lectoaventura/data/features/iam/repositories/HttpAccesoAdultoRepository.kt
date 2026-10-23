@@ -5,13 +5,18 @@ import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONObject
 
-class HttpAccesoAdultoRepository(private val baseUrl: String, dispositivo: DispositivoFamiliarStore? = null) : AccesoAdultoRepository, GestionIamRepository {
+class HttpAccesoAdultoRepository(
+    private val baseUrl: String,
+    dispositivo: DispositivoFamiliarStore? = null,
+    private val sesiones: AlmacenTokenRefresh? = null,
+) : AccesoAdultoRepository, GestionIamRepository {
     @Volatile private var accessToken: String? = null
     @Volatile private var refreshCookie: String? = null
     private val gestion = HttpGestionIamRepository(baseUrl, { accessToken }, dispositivo ?: DispositivoFamiliarEnMemoria())
     override fun ejecutar(solicitud: SolicitudIam): ResultadoIam = gestion.ejecutar(solicitud)
 
     override fun entrar(correo: String, contrasena: String, codigoMfa: String): ResultadoAcceso {
+        sesiones?.borrar("adulto")
         olvidarSesion()
         val body = JSONObject().put("email", correo).put("password", contrasena)
         if (codigoMfa.isNotEmpty()) body.put(if (codigoMfa.length == 24) "codigoRecuperacion" else "codigoMfa", codigoMfa)
@@ -19,9 +24,12 @@ class HttpAccesoAdultoRepository(private val baseUrl: String, dispositivo: Dispo
     }
 
     override fun renovar(): ResultadoAcceso {
-        val cookie = refreshCookie ?: return ResultadoAcceso.Fallo(ErrorAcceso.CREDENCIALES_INVALIDAS)
+        val cookie = refreshCookie ?: sesiones?.leer("adulto") ?: return ResultadoAcceso.Fallo(ErrorAcceso.CREDENCIALES_INVALIDAS)
+        refreshCookie = cookie
         return solicitarSesion("auth/refresh", JSONObject(), cookie)
     }
+
+    override fun haySesionPersistida(): Boolean = sesiones?.leer("adulto") != null
 
     private fun solicitarSesion(path: String, body: JSONObject, cookie: String? = null): ResultadoAcceso {
         if (baseUrl.isBlank()) return ResultadoAcceso.Fallo(ErrorAcceso.SIN_CONEXION)
@@ -48,7 +56,10 @@ class HttpAccesoAdultoRepository(private val baseUrl: String, dispositivo: Dispo
                 String(buffer, 0, total, Charsets.UTF_8)
             }.orEmpty()
             if (status != 200) {
-                if (cookie != null) olvidarSesion()
+                if (cookie != null) {
+                    olvidarSesion()
+                    if (status == 401 || status == 403) sesiones?.borrar("adulto")
+                }
                 val code = runCatching { JSONObject(content).optString("title") }.getOrDefault("")
                 val error = when {
                     code == "MFA_REQUERIDO" -> ErrorAcceso.MFA_REQUERIDO
@@ -73,8 +84,15 @@ class HttpAccesoAdultoRepository(private val baseUrl: String, dispositivo: Dispo
                     RolAdulto.entries.firstOrNull { it.name == rolesJson.getString(index) }
                 }.toSet()
                 accessToken = token
-                refreshCookie = connection.headerFields.entries.firstOrNull { it.key.equals("Set-Cookie", true) }?.value
+                val nuevoCookie = connection.headerFields.entries.firstOrNull { it.key.equals("Set-Cookie", true) }?.value
                     ?.map { it.substringBefore(';') }?.firstOrNull { Regex("lectura_refresh=[a-f0-9]{64}").matches(it) }
+                if (sesiones != null && nuevoCookie == null) {
+                    if (cookie != null) sesiones.borrar("adulto")
+                    salir()
+                    return ResultadoAcceso.Fallo(ErrorAcceso.RESPUESTA_INVALIDA)
+                }
+                refreshCookie = nuevoCookie
+                if (nuevoCookie != null) sesiones?.guardar("adulto", nuevoCookie)
                 if (roles.isEmpty()) {
                     salir()
                     ResultadoAcceso.Fallo(ErrorAcceso.ROL_NO_COMPATIBLE)
@@ -92,7 +110,12 @@ class HttpAccesoAdultoRepository(private val baseUrl: String, dispositivo: Dispo
     }
 
     override fun salir(): Boolean {
-        val token = accessToken ?: return true
+        val token = accessToken
+        if (token == null) {
+            sesiones?.borrar("adulto")
+            olvidarSesion()
+            return true
+        }
         var connection: HttpURLConnection? = null
         return try {
             connection = abrir("auth/logout")
@@ -103,6 +126,7 @@ class HttpAccesoAdultoRepository(private val baseUrl: String, dispositivo: Dispo
         } finally {
             connection?.disconnect()
             olvidarSesion()
+            sesiones?.borrar("adulto")
         }
     }
 

@@ -1,0 +1,115 @@
+package com.lectoaventura.presentation.features.inicio.screens
+
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.lectoaventura.domain.features.biblioteca.CuentoBiblioteca
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
+
+private val LibraryInk = Color(0xFF210951)
+private val LibraryViolet = Color(0xFF6428F5)
+private val LibraryMuted = Color(0xFF8065B0)
+
+@Composable
+fun BibliotecaScreen(
+    cuentos: List<CuentoBiblioteca>, cargando: Boolean, error: String?,
+    edad: Int?, dificultad: Int?, onEdad: (Int?) -> Unit, onDificultad: (Int?) -> Unit,
+    onReintentar: () -> Unit, onAbrir: (CuentoBiblioteca) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Lecturas por edad", color = LibraryInk, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(null to "Todas", 6 to "6–7", 8 to "8–9", 10 to "10–12").forEach { (value,label) ->
+                FilterChip(selected = edad == value, onClick = { onEdad(value) }, label = { Text(label) })
+            }
+        }
+        Text("Dificultad", color = LibraryInk, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            (listOf(null) + (1..5).map { it as Int? }).forEach { value ->
+                FilterChip(selected = dificultad == value, onClick = { onDificultad(value) }, label = { Text(value?.toString() ?: "Todas") })
+            }
+        }
+        when {
+            cargando && cuentos.isEmpty() -> Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = LibraryViolet) }
+            error != null && cuentos.isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("No pudimos cargar los cuentos. Comprueba tu conexión e inténtalo de nuevo.", color = LibraryMuted)
+                TextButton(onClick = onReintentar) { Text("Volver a intentar") }
+            }
+            cuentos.isEmpty() -> Text("Aún no hay cuentos publicados para estos filtros. Prueba otra edad o dificultad.", color = LibraryMuted)
+            else -> cuentos.forEach { cuento ->
+                Card(onClick = { onAbrir(cuento) }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                    Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RemoteLibraryImage(cuento.portada, "Portada: ${cuento.titulo}", Modifier.width(108.dp).height(140.dp).clip(RoundedCornerShape(16.dp)))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(cuento.titulo, color = LibraryInk, fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.Black)
+                            Text(cuento.tematica, color = LibraryViolet, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("${labelEdad(cuento.rangoEdad)} · Dificultad ${cuento.dificultad}", color = LibraryMuted, fontSize = 13.sp)
+                            Text("Por ${cuento.autor}", color = LibraryMuted, fontSize = 13.sp)
+                            Text("Leer cuento  ›", color = LibraryViolet, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+        if (cargando && cuentos.isNotEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth(), color = LibraryViolet)
+    }
+}
+
+@Composable
+fun LecturaBiblioteca(cuento: CuentoBiblioteca?, cargando: Boolean, error: String?, onVolver: () -> Unit, reintentar: () -> Unit) {
+    if (cargando && cuento == null) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = LibraryViolet) }; return }
+    if (cuento == null) { Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { TextButton(onClick=onVolver) { Text("‹ Volver a la biblioteca") }; Text(error ?: "No se pudo abrir el cuento.", color=LibraryMuted); TextButton(onClick=reintentar){Text("Volver a intentar")} }; return }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=20.dp, vertical=12.dp), verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        TextButton(onClick=onVolver) { Text("‹ Volver a la biblioteca") }
+        Text(cuento.titulo, color=LibraryInk, fontSize=28.sp, lineHeight=33.sp, fontWeight=FontWeight.Black)
+        Text("${cuento.autor} · ${cuento.tematica} · ${labelEdad(cuento.rangoEdad)}", color=LibraryMuted, fontSize=15.sp)
+        cuento.imagenes.forEach { image -> RemoteLibraryImage(image.url, image.textoAlternativo, Modifier.fillMaxWidth().heightIn(max=360.dp).clip(RoundedCornerShape(22.dp))) }
+        cuento.parrafos.forEach { Text(it, color=LibraryInk, fontSize=20.sp, lineHeight=31.sp) }
+        Text("Fin de la historia ✨", color=LibraryViolet, fontSize=18.sp, fontWeight=FontWeight.Bold)
+        if (error != null) Text(error, color=LibraryMuted)
+    }
+}
+
+@Composable
+private fun RemoteLibraryImage(url:String?, description:String, modifier:Modifier=Modifier) {
+    var bitmap by remember(url) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    LaunchedEffect(url) {
+        bitmap = withContext(Dispatchers.IO) {
+            if (url.isNullOrBlank()) null else runCatching {
+                val connection=(URL(url).openConnection() as HttpURLConnection).apply { connectTimeout=5000; readTimeout=8000; instanceFollowRedirects=false }
+                try { require(connection.responseCode==200); val bytes=connection.inputStream.use { input ->
+                    val out=java.io.ByteArrayOutputStream(); val buffer=ByteArray(8192); var total=0
+                    while(true){val n=input.read(buffer);if(n<0)break;total+=n;require(total<=200_000);out.write(buffer,0,n)};out.toByteArray()
+                }; BitmapFactory.decodeByteArray(bytes,0,bytes.size)?.asImageBitmap() } finally { connection.disconnect() }
+            }.getOrNull()
+        }
+    }
+    Box(modifier.background(Brush.linearGradient(listOf(Color(0xFFE5DCFF),Color(0xFFD8F7EF)))), contentAlignment=Alignment.Center) {
+        bitmap?.let { Image(it, contentDescription=description, modifier=Modifier.fillMaxSize(), contentScale=ContentScale.Crop) }
+            ?: Text("📖", fontSize=42.sp, color=LibraryViolet)
+    }
+}
+
+private fun labelEdad(value:String)=when(value){"R1"->"6–7 años";"R2"->"8–9 años";else->"10–12 años"}

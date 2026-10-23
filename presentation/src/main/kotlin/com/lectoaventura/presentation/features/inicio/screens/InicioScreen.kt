@@ -40,6 +40,8 @@ import com.lectoaventura.presentation.R
 import com.lectoaventura.domain.features.iam.PerfilEstudiante
 import com.lectoaventura.domain.features.iam.AventuraEducativa
 import com.lectoaventura.domain.features.iam.LecturaEducativa
+import com.lectoaventura.domain.features.biblioteca.CuentoBiblioteca
+import com.lectoaventura.domain.features.biblioteca.EstadoBiblioteca
 import com.lectoaventura.presentation.features.iam.screens.avatarEstudiante
 import androidx.compose.ui.text.style.TextOverflow
 import kotlin.math.cos
@@ -65,6 +67,16 @@ fun InicioScreen(
     cargandoAventura: Boolean = false,
     errorAventura: String? = null,
     onReintentarAventura: () -> Unit = {},
+    biblioteca: EstadoBiblioteca = EstadoBiblioteca(),
+    edadBiblioteca: Int? = null,
+    dificultadBiblioteca: Int? = null,
+    onFiltroBiblioteca: (Int?, Int?) -> Unit = { _, _ -> },
+    cuentoAbierto: CuentoBiblioteca? = null,
+    cargandoDetalleCuento: Boolean = false,
+    errorDetalleCuento: String? = null,
+    onAbrirCuento: (String) -> Unit = {},
+    onCerrarCuento: () -> Unit = {},
+    onReintentarDetalle: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var aviso by rememberSaveable { mutableStateOf<String?>(null) }
@@ -73,6 +85,11 @@ fun InicioScreen(
     lecturaAbierta?.let { lectura ->
             LecturaPublicadaScreen(lectura) { lecturaAbierta = null }
             return
+    }
+    if (cuentoAbierto != null || cargandoDetalleCuento || errorDetalleCuento != null) {
+        BackHandler(onBack = onCerrarCuento)
+        LecturaBiblioteca(cuentoAbierto, cargandoDetalleCuento, errorDetalleCuento, onCerrarCuento, onReintentarDetalle)
+        return
     }
     BackHandler(enabled = tab != 0) { tab = 0 }
     Scaffold(modifier = modifier, containerColor = Paper, contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -88,8 +105,15 @@ fun InicioScreen(
                             ContenidoPublicado(aventura, cargandoAventura, errorAventura, onReintentarAventura) { lecturaAbierta = it }
                         }
                         1 -> {
-                            PageTitle("Un mundo de historias", "Elige dónde quieres explorar.")
-                            ContenidoPublicado(aventura, cargandoAventura, errorAventura, onReintentarAventura) { lecturaAbierta = it }
+                            PageTitle("Un mundo de historias", "Elige un cuento para leer y explorar.")
+                            BibliotecaScreen(
+                                cuentos = biblioteca.cuentos, cargando = biblioteca.cargando, error = biblioteca.error,
+                                edad = edadBiblioteca, dificultad = dificultadBiblioteca,
+                                onEdad = { onFiltroBiblioteca(it, dificultadBiblioteca) },
+                                onDificultad = { onFiltroBiblioteca(edadBiblioteca, it) },
+                                onReintentar = { onFiltroBiblioteca(edadBiblioteca, dificultadBiblioteca) },
+                                onAbrir = { onAbrirCuento(it.versionId) },
+                            )
                         }
                         2 -> {
                             PageTitle("Mis grandes logros", "Cada página es una nueva aventura.")

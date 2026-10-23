@@ -30,6 +30,33 @@ class EstudianteViewModel(private val repository: AccesoEstudianteRepository) : 
         estado = EstadoEstudiante(mensaje = "Tu sesión terminó. Ingresa con tu usuario y contraseña.")
     }
     private val renovar = Runnable { renovarSesion() }
+    init { if (repository.haySesionPersistida()) restaurarSesion() }
+
+    private fun restaurarSesion() {
+        if (estado.cargando || estado.sesion != null || !repository.haySesionPersistida()) return
+        estado = EstadoEstudiante(cargando = true)
+        executor.execute {
+            val result = repository.renovar()
+            if (cerrado) { repository.olvidarSesion(); return@execute }
+            publicar {
+                when (result) {
+                    is ResultadoEstudiante.Correcto -> {
+                        revision++
+                        inactividadMs = 1800000L
+                        ultimaActividad = SystemClock.elapsedRealtime()
+                        estado = EstadoEstudiante(sesion = result.valor)
+                        registrarActividad()
+                        programarRenovacion(result.valor.duracionSegundos)
+                    }
+                    is ResultadoEstudiante.Fallo -> estado = EstadoEstudiante(
+                        mensaje = if (result.error == ErrorEstudiante.SIN_CONEXION)
+                            "No pudimos comprobar tu sesión. Revisa tu conexión y vuelve a intentarlo."
+                        else "Tu sesión terminó. Ingresa con tu usuario y contraseña.",
+                    )
+                }
+            }
+        }
+    }
 
     fun registrarActividad() {
         if (estado.sesion == null) return
@@ -54,7 +81,7 @@ class EstudianteViewModel(private val repository: AccesoEstudianteRepository) : 
         estado = estado.copy(cargando = true)
         executor.execute {
             val result = repository.renovar()
-            if (cerrado) { repository.salir(); return@execute }
+            if (cerrado) { repository.olvidarSesion(); return@execute }
             publicar {
                 if (actual != revision) return@publicar
                 when (result) {
@@ -62,7 +89,13 @@ class EstudianteViewModel(private val repository: AccesoEstudianteRepository) : 
                         estado = estado.copy(sesion = result.valor, cargando = false)
                         programarRenovacion(result.valor.duracionSegundos)
                     }
-                    is ResultadoEstudiante.Fallo -> expirar.run()
+                    is ResultadoEstudiante.Fallo -> {
+                        if (result.error == ErrorEstudiante.SIN_CONEXION) {
+                            estado = estado.copy(cargando = false, mensaje = "No pudimos comprobar tu sesión. Revisa tu conexión.")
+                            venceEn = SystemClock.elapsedRealtime() + 30000L
+                            main.postDelayed(renovar, 30000L)
+                        } else expirar.run()
+                    }
                 }
             }
         }
@@ -117,7 +150,7 @@ class EstudianteViewModel(private val repository: AccesoEstudianteRepository) : 
                 return@execute
             }
             val result = repository.entrarCuenta(nombre, password)
-            if (cerrado) { repository.salir(); return@execute }
+            if (cerrado) { repository.olvidarSesion(); return@execute }
             publicar {
                 when (result) {
                     is ResultadoEstudiante.Correcto -> {
@@ -161,7 +194,7 @@ class EstudianteViewModel(private val repository: AccesoEstudianteRepository) : 
         estado = estado.copy(cargando = true, mensaje = null)
         executor.execute {
             val result = entrar(aula, perfil.id, pin)
-            if (cerrado) { repository.salir(); return@execute }
+            if (cerrado) { repository.olvidarSesion(); return@execute }
             publicar {
                 when (result) {
                     is ResultadoEstudiante.Correcto -> {
@@ -190,7 +223,10 @@ class EstudianteViewModel(private val repository: AccesoEstudianteRepository) : 
 
     /** Handler usa uptime: comprobar también el tiempo transcurrido durante el reposo. */
     fun comprobarVigencia() {
-        if (estado.sesion == null) return
+        if (estado.sesion == null) {
+            if (!estado.cargando && repository.haySesionPersistida()) restaurarSesion()
+            return
+        }
         if (SystemClock.elapsedRealtime() - ultimaActividad >= inactividadMs) expirar.run()
         else if (venceEn > 0 && SystemClock.elapsedRealtime() >= venceEn) renovarSesion()
     }
