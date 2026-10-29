@@ -102,7 +102,7 @@ fun InicioScreen(
                     when (tab) {
                         0 -> {
                             PageTitle("Tu aventura de lectura", "Explora los mundos disponibles.")
-                            ContenidoPublicado(aventura, cargandoAventura, errorAventura, onReintentarAventura) { lecturaAbierta = it }
+                            ContenidoPublicado(aventura, cargandoAventura, errorAventura, onReintentarAventura) { onAbrirCuento(it.versionId) }
                         }
                         1 -> {
                             PageTitle("Un mundo de historias", "Elige un cuento para leer y explorar.")

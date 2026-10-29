@@ -93,9 +93,12 @@ fun LecturaBiblioteca(cuento: CuentoBiblioteca?, cargando: Boolean, error: Strin
 }
 
 @Composable
-private fun RemoteLibraryImage(url:String?, description:String, modifier:Modifier=Modifier) {
+internal fun RemoteLibraryImage(url:String?, description:String, modifier:Modifier=Modifier) {
     var bitmap by remember(url) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-    LaunchedEffect(url) {
+    var retry by remember(url) { mutableIntStateOf(0) }
+    var loading by remember(url) { mutableStateOf(true) }
+    LaunchedEffect(url,retry) {
+        loading = true
         bitmap = withContext(Dispatchers.IO) {
             if (url.isNullOrBlank()) null else runCatching {
                 val connection=(URL(url).openConnection() as HttpURLConnection).apply { connectTimeout=5000; readTimeout=8000; instanceFollowRedirects=false }
@@ -105,10 +108,14 @@ private fun RemoteLibraryImage(url:String?, description:String, modifier:Modifie
                 }; BitmapFactory.decodeByteArray(bytes,0,bytes.size)?.asImageBitmap() } finally { connection.disconnect() }
             }.getOrNull()
         }
+        loading = false
     }
     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFFE5DCFF),Color(0xFFD8F7EF)))), contentAlignment=Alignment.Center) {
-        bitmap?.let { Image(it, contentDescription=description, modifier=Modifier.fillMaxSize(), contentScale=ContentScale.Crop) }
-            ?: Text("📖", fontSize=42.sp, color=LibraryViolet)
+        bitmap?.let { Image(it, contentDescription=description, modifier=Modifier.fillMaxSize(), contentScale=ContentScale.Fit) }
+            ?: Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                Text("📖", fontSize=42.sp, color=LibraryViolet)
+                if (!loading && !url.isNullOrBlank()) TextButton(onClick={retry++}) { Text("Reintentar imagen") }
+            }
     }
 }
 

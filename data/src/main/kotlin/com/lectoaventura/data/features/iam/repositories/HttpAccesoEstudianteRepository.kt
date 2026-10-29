@@ -12,6 +12,7 @@ class HttpAccesoEstudianteRepository(
     private val sesiones: AlmacenTokenRefresh? = null,
 ) : AccesoEstudianteRepository {
     @Volatile private var accessToken: String? = null
+    @Synchronized internal fun tokenParaLectura(): String? = accessToken
     @Volatile private var refreshCookie: String? = null
     private var perfilActualId: String? = null
     private class FalloHttp(val error: ErrorEstudiante) : Exception()
@@ -54,7 +55,7 @@ class HttpAccesoEstudianteRepository(
         return autenticar(JSONObject().put("dispositivoToken", vinculo), estudianteId, pin)
     }
 
-    override fun renovar(): ResultadoEstudiante<SesionEstudiante> {
+    @Synchronized override fun renovar(): ResultadoEstudiante<SesionEstudiante> {
         val cookie = refreshCookie ?: sesiones?.leer("estudiante") ?: return ResultadoEstudiante.Fallo(ErrorEstudiante.SESION_VENCIDA)
         val result = autenticar(JSONObject(), perfilActualId.orEmpty(), "", "auth/refresh", cookie)
         if (result is ResultadoEstudiante.Fallo && result.error in setOf(ErrorEstudiante.CREDENCIALES_INVALIDAS, ErrorEstudiante.SESION_VENCIDA)) {
@@ -65,7 +66,7 @@ class HttpAccesoEstudianteRepository(
 
     override fun haySesionPersistida(): Boolean = sesiones?.leer("estudiante") != null
 
-    private fun autenticar(contexto: JSONObject, estudianteId: String, pin: String, path: String = "auth/estudiante/login", cookie: String? = null): ResultadoEstudiante<SesionEstudiante> {
+    @Synchronized private fun autenticar(contexto: JSONObject, estudianteId: String, pin: String, path: String = "auth/estudiante/login", cookie: String? = null): ResultadoEstudiante<SesionEstudiante> {
         if (cookie == null) sesiones?.borrar("estudiante")
         olvidarSesion()
         val result = proteger {
@@ -95,7 +96,7 @@ class HttpAccesoEstudianteRepository(
         return result
     }
 
-    override fun salir(): Boolean {
+    @Synchronized override fun salir(): Boolean {
         val token = accessToken
         if (token == null) {
             sesiones?.borrar("estudiante")
@@ -107,7 +108,7 @@ class HttpAccesoEstudianteRepository(
         finally { olvidarSesion(); sesiones?.borrar("estudiante") }
     }
 
-    override fun olvidarSesion() { accessToken = null; refreshCookie = null; perfilActualId = null }
+    @Synchronized override fun olvidarSesion() { accessToken = null; refreshCookie = null; perfilActualId = null }
 
     private fun perfil(json: JSONObject): PerfilEstudiante {
         val id = json.getString("id")

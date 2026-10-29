@@ -71,6 +71,7 @@ fun LectoAventuraApp(
     onAbrirCuento: (String) -> Unit = {},
     onCerrarCuento: () -> Unit = {},
     onReintentarDetalle: () -> Unit = {},
+    lecturaInteractiva: (@Composable () -> Unit)? = null,
 ) {
     var formularioIam by remember { mutableStateOf<FormularioIam?>(null) }
     var acceso by rememberSaveable { mutableStateOf<String?>(null) }
@@ -83,6 +84,7 @@ fun LectoAventuraApp(
         val sesionEstudiante = estudiante.sesion
         if (sesionEstudiante != null) {
             key(sesionEstudiante.perfil.id) {
+                if (lecturaInteractiva != null) lecturaInteractiva() else
                 InicioScreen(onSeleccionar = { avisoModulo = true }, perfilEstudiante = sesionEstudiante.perfil,
                     aventura = aventura, cargandoAventura = cargandoAventura,
                     errorAventura = errorAventura, onReintentarAventura = onReintentarAventura,

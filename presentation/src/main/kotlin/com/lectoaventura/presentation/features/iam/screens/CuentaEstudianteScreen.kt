@@ -9,9 +9,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.lectoaventura.presentation.R
 import com.lectoaventura.presentation.features.iam.state.EstadoEstudiante
 
 @Composable
@@ -20,10 +23,11 @@ fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String,
     var recuperar by rememberSaveable { mutableStateOf(false) }
     var usuario by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    var mostrarPassword by remember { mutableStateOf(false) }
     var edad by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     fun cambiarFormulario() {
-        if (!estado.cargando) { registro = !registro; password = ""; error = null; onLimpiar() }
+        if (!estado.cargando) { registro = !registro; password = ""; mostrarPassword = false; error = null; onLimpiar() }
     }
     BackHandler(enabled = registro) { if (!estado.cargando) cambiarFormulario() }
     Surface(Modifier.fillMaxSize()) {
@@ -39,7 +43,15 @@ fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String,
             if (!recuperar) OutlinedTextField(value = password, onValueChange = { password = it; error = null },
                 label = { Text("Contraseña") }, singleLine = true, enabled = !estado.cargando,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = if (mostrarPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { mostrarPassword = !mostrarPassword }, enabled = !estado.cargando) {
+                        Icon(
+                            painter = painterResource(if (mostrarPassword) R.drawable.ic_password_hide else R.drawable.ic_password_show),
+                            contentDescription = if (mostrarPassword) "Ocultar contraseña" else "Mostrar contraseña",
+                        )
+                    }
+                },
                 supportingText = { if (registro) Text("De 8 a 128 caracteres.") }, modifier = Modifier.fillMaxWidth())
             if (registro) OutlinedTextField(value = edad, onValueChange = { if (it.length <= 3 && it.all(Char::isDigit)) edad = it; error = null },
                 label = { Text("Edad") }, singleLine = true, enabled = !estado.cargando,
@@ -58,11 +70,12 @@ fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String,
                 if (error == null) {
                     if (recuperar) onRecuperar(nombre) else onAcceder(nombre, password, if (registro) numero else null)
                     password = ""
+                    mostrarPassword = false
                 }
             }, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                 Text(if (estado.cargando) "Un momento…" else if (recuperar) "Enviar instrucciones" else if (registro) "Registrarme" else "Entrar")
             }
-            if (!registro && !recuperar) TextButton(onClick = { recuperar = true; error = null; onLimpiar() }, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth()) {
+            if (!registro && !recuperar) TextButton(onClick = { recuperar = true; password = ""; mostrarPassword = false; error = null; onLimpiar() }, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth()) {
                 Text("Olvidé mi contraseña")
             }
             if (recuperar) TextButton(onClick = { recuperar = false; error = null; onLimpiar() }, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth()) {

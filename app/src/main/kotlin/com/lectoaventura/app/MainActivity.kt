@@ -29,6 +29,12 @@ import com.lectoaventura.domain.features.iam.AventuraEducativa
 import com.lectoaventura.data.features.biblioteca.HttpBibliotecaRepository
 import com.lectoaventura.domain.features.biblioteca.CuentoBiblioteca
 import com.lectoaventura.domain.features.biblioteca.EstadoBiblioteca
+import com.lectoaventura.data.features.lectura.HttpLecturaRepository
+import com.lectoaventura.presentation.features.lectura.viewmodels.LecturaViewModel
+import com.lectoaventura.presentation.features.lectura.screens.LecturaInteractivaScreen
+import androidx.compose.runtime.LaunchedEffect
+
+class ServiciosEstudianteViewModel(val acceso: HttpAccesoEstudianteRepository) : ViewModel()
 
 class MainActivity : ComponentActivity() {
     private val networkExecutor = Executors.newSingleThreadExecutor()
@@ -45,11 +51,19 @@ class MainActivity : ComponentActivity() {
     private var errorDetalleCuento by mutableStateOf<String?>(null)
     private lateinit var accesoViewModel: AccesoViewModel
     private lateinit var estudianteViewModel: EstudianteViewModel
+    private lateinit var lecturaViewModel: LecturaViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val sesionesSeguras = SesionRefreshCifrada(applicationContext)
         val dispositivoSeguro = DispositivoFamiliarSeguro(applicationContext)
+        val serviciosEstudiante = ViewModelProvider(this, object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                require(modelClass == ServiciosEstudianteViewModel::class.java)
+                @Suppress("UNCHECKED_CAST")
+                return ServiciosEstudianteViewModel(HttpAccesoEstudianteRepository(BuildConfig.API_BASE_URL, dispositivoSeguro, sesionesSeguras)) as T
+            }
+        })[ServiciosEstudianteViewModel::class.java]
         accesoViewModel = ViewModelProvider(this, object : ViewModelProvider.Factory {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 require(modelClass == AccesoViewModel::class.java)
@@ -62,14 +76,24 @@ class MainActivity : ComponentActivity() {
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
                 require(modelClass == EstudianteViewModel::class.java)
                 @Suppress("UNCHECKED_CAST")
-                return EstudianteViewModel(HttpAccesoEstudianteRepository(BuildConfig.API_BASE_URL, dispositivoSeguro, sesionesSeguras)) as T
+                return EstudianteViewModel(serviciosEstudiante.acceso) as T
             }
         })[EstudianteViewModel::class.java]
+        lecturaViewModel = ViewModelProvider(this, object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                require(modelClass == LecturaViewModel::class.java)
+                @Suppress("UNCHECKED_CAST")
+                return LecturaViewModel(HttpLecturaRepository(BuildConfig.API_BASE_URL, serviciosEstudiante.acceso)) as T
+            }
+        })[LecturaViewModel::class.java]
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
         setContent {
+            LaunchedEffect(estudianteViewModel.estado.sesion?.perfil?.id) {
+                if (estudianteViewModel.estado.sesion == null) lecturaViewModel.cerrar()
+            }
             Box(modifier = Modifier.safeDrawingPadding()) {
                 LectoAventuraApp(
                     estadoServicio = estadoServicio,
@@ -83,7 +107,7 @@ class MainActivity : ComponentActivity() {
                     onEntrarEstudiante = estudianteViewModel::iniciar,
                     onVolverEstudiante = estudianteViewModel::volver,
                     onLimpiarEstudiante = estudianteViewModel::limpiar,
-                    onSalirEstudiante = estudianteViewModel::cerrarSesion,
+                    onSalirEstudiante = { lecturaViewModel.cerrar(); estudianteViewModel.cerrarSesion() },
                     gestionIam = accesoViewModel.gestion,
                     onGestionIam = accesoViewModel::operar,
                     onLimpiarGestion = accesoViewModel::limpiarGestion,
@@ -101,9 +125,14 @@ class MainActivity : ComponentActivity() {
                     cuentoAbierto = cuentoAbierto,
                     cargandoDetalleCuento = cargandoDetalleCuento,
                     errorDetalleCuento = errorDetalleCuento,
-                    onAbrirCuento = ::abrirCuento,
+                    onAbrirCuento = { lecturaViewModel.abrir(it) },
                     onCerrarCuento = { cuentoAbierto = null; versionCuentoSolicitada = null; errorDetalleCuento = null },
                     onReintentarDetalle = { versionCuentoSolicitada?.let(::abrirCuento) },
+                    lecturaInteractiva = if (lecturaViewModel.estado.abierta) ({
+                        LecturaInteractivaScreen(lecturaViewModel.estado, lecturaViewModel::cerrar,
+                            lecturaViewModel::reintentar, lecturaViewModel::predecir, lecturaViewModel::responder,
+                            lecturaViewModel::continuar, lecturaViewModel::finalizar, { lecturaViewModel.abrir(it, true) })
+                    }) else null,
                 )
             }
         }
