@@ -3,7 +3,6 @@ package com.lectoaventura.presentation.features.inicio.screens
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,10 +22,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -36,7 +31,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.lectoaventura.presentation.R
 import com.lectoaventura.domain.features.iam.PerfilEstudiante
 import com.lectoaventura.domain.features.iam.AventuraEducativa
 import com.lectoaventura.domain.features.iam.MapaAventura
@@ -45,8 +39,6 @@ import com.lectoaventura.domain.features.biblioteca.CuentoBiblioteca
 import com.lectoaventura.domain.features.biblioteca.EstadoBiblioteca
 import com.lectoaventura.presentation.features.iam.screens.avatarEstudiante
 import androidx.compose.ui.text.style.TextOverflow
-import kotlin.math.cos
-import kotlin.math.sin
 import com.lectoaventura.domain.features.progreso.EstadoProgreso
 import com.lectoaventura.domain.features.progreso.EstadoPasaporte
 import com.lectoaventura.domain.features.progreso.EstadoReto
@@ -414,122 +406,12 @@ private fun MagicHeader(nombre: String, avatarCodigo: String?, onProfile: () -> 
 }
 
 @Composable
-private fun ReadingStreak() {
-    Surface(shape = RoundedCornerShape(27.dp), color = Color(0xFFFFF9E6), shadowElevation = 4.dp, border = BorderStroke(3.dp, Color.White)) {
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ReferenceArt(MagicArt.HappyStar, Modifier.size(width = 74.dp, height = 68.dp).clip(RoundedCornerShape(18.dp)))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Tu racha de lectura", fontSize = 19.sp, lineHeight = 21.sp, fontWeight = FontWeight.Black)
-                Text("🔥  Comienza con tu primera aventura", color = Color(0xFF8061DC), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun Star(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val star = Path().apply {
-            repeat(10) { point ->
-                val angle = -Math.PI / 2 + point * Math.PI / 5
-                val radius = size.minDimension * if (point % 2 == 0) .46f else .24f
-                val x = size.width / 2 + cos(angle).toFloat() * radius
-                val y = size.height / 2 + sin(angle).toFloat() * radius
-                if (point == 0) moveTo(x, y) else lineTo(x, y)
-            }; close()
-        }
-        drawPath(star, Brush.verticalGradient(listOf(Color(0xFFF6F0FF), Color(0xFFD4C3FF))))
-        drawPath(star, Color(0xFFAF91EE), style = Stroke(1.3.dp.toPx()))
-    }
-}
-
-@Composable
-private fun MissionCard(onStart: () -> Unit) {
-    Box(Modifier.fillMaxWidth().shadow(7.dp, RoundedCornerShape(27.dp)).clip(RoundedCornerShape(27.dp))
-        .background(Color(0xFFE8F8FF)).border(2.dp, Color.White, RoundedCornerShape(27.dp))) {
-        Image(painterResource(R.drawable.magic_hummingbird), contentDescription = null, modifier = Modifier.matchParentSize(), contentScale = ContentScale.FillBounds)
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("✦  TU PRÓXIMO PASO", fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = Color.White,
-                modifier = Modifier.shadow(3.dp, CircleShape).background(Brush.horizontalGradient(listOf(Color(0xFFFF288A), Color(0xFFFF55AB))), CircleShape)
-                    .padding(horizontal = 13.dp, vertical = 7.dp))
-            Text("El misterio del\ncolibrí dorado", Modifier.fillMaxWidth(.69f), fontSize = 27.sp, lineHeight = 30.sp,
-                fontWeight = FontWeight.Black, color = Ink)
-            Text("Una aventura para descubrir palabras y pistas.", Modifier.fillMaxWidth(.67f),
-                fontSize = 13.sp, color = Ink, fontWeight = FontWeight.SemiBold)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("📖  Lectura", fontSize = 12.sp, color = Violet, fontWeight = FontWeight.Black,
-                    modifier = Modifier.background(Color(0xFFE8DDFF), CircleShape).padding(horizontal = 11.dp, vertical = 7.dp))
-                Text("✨  Aventura", fontSize = 12.sp, color = Color(0xFF07844B), fontWeight = FontWeight.Black,
-                    modifier = Modifier.background(Color(0xFFCAFAE4), CircleShape).padding(horizontal = 11.dp, vertical = 7.dp))
-            }
-            Spacer(Modifier.height(12.dp))
-            MagicButton("Comenzar  ➜", modifier = Modifier.padding(horizontal = 22.dp), onClick = onStart)
-        }
-    }
-}
-
-@Composable
-private fun LearningPath(onSelect: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color.White)
-        .border(2.dp, Color(0xFFE2D6FF), RoundedCornerShape(26.dp)).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("🌱  TU CAMINO DE LECTURA", fontSize = 16.sp, fontWeight = FontWeight.Black, color = Ink)
-        Text("Lee, responde y descubre qué comprendiste.", fontSize = 13.sp, color = Muted)
-        Spacer(Modifier.height(8.dp))
-        historiasDePrueba.forEachIndexed { index, historia ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clickable(role = Role.Button) { onSelect(historia.id) }, verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(52.dp).shadow(if (index == 0) 4.dp else 0.dp, CircleShape)
-                    .clip(CircleShape).background(if (index == 0) Color(0xFF6BCB77) else Color(0xFFEAE5F5))
-                    , contentAlignment = Alignment.Center) {
-                    Text(if (index == 0) "▶" else "📖", color = if (index == 0) Color.White else Violet,
-                        fontSize = if (index == 0) 19.sp else 16.sp, fontWeight = FontWeight.Black)
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(historia.titulo, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = Ink)
-                    Text("${historia.mundo} · Aventura de lectura", fontSize = 12.sp, color = Color(0xFF138747))
-                }
-                Text("›", fontSize = 25.sp, color = Violet)
-            }
-            if (index < 2) Box(Modifier.padding(start = 24.dp).width(4.dp).height(14.dp)
-                .background(Color(0xFFDAD1EB), CircleShape))
-        }
-    }
-}
-
-@Composable
 private fun MagicButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Box(modifier.fillMaxWidth().shadow(4.dp, CircleShape).clip(CircleShape)
         .background(Brush.verticalGradient(listOf(Color(0xFF9E60FF), Color(0xFF6324F5), Color(0xFF4B13DE))))
         .border(2.dp, Color(0xFFBC96FF), CircleShape).clickable(role = Role.Button, onClick = onClick)
         .padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
         Text(text, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
-    }
-}
-
-@Composable
-private fun WorldCards(onWorld: (String) -> Unit, onStory: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        WorldCard("Bosque de las\nPalabras", "Primera parada", MagicArt.Forest, Color(0xFF43DC8C), false, Modifier.weight(1f)) {
-            onStory("buho")
-        }
-        WorldCard("Valle de los\nDetectives", "Próximas lecturas", MagicArt.Castle, Color(0xFF9C74FF), true, Modifier.weight(1f)) {
-            onWorld("El Valle de los Detectives guarda nuevos misterios. Se abrirá cuando avances en tu camino de lectura.")
-        }
-    }
-}
-
-@Composable
-private fun WorldCard(title: String, subtitle: String, art: MagicArt, accent: Color, locked: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(25.dp), border = BorderStroke(3.dp, accent),
-        colors = CardDefaults.cardColors(containerColor = if (locked) Color(0xFFE8DFFF) else Color.White)) {
-        ReferenceArt(art, Modifier.fillMaxWidth().aspectRatio(1.7f))
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(title, fontSize = 17.sp, lineHeight = 19.sp, fontWeight = FontWeight.Black)
-            if (!locked) Box(Modifier.fillMaxWidth().height(8.dp).background(Color(0xFFDEDAFF), CircleShape))
-            else Spacer(Modifier.height(8.dp))
-            Text(subtitle, color = if (locked) Violet else Color(0xFF138747), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-        }
     }
 }
 

@@ -8,7 +8,7 @@ La app consulta el mapa personalizado, combina el estado de los mundos y las mis
 
 - `:app:assembleDebug` y `:app:lintDebug`: `BUILD SUCCESSFUL` con el JDK 17 y el SDK instalados; lint reportó 11 advertencias y ningún error. `:data:testDebugUnitTest`: 46 pruebas aprobadas.
 - APK integrado vigente para la exposición: `../../ENTREGA_EXPO_20261103/LectoAventura-expo.apk`.
-- SHA-256: `a5576830aa995338ea6eb0a61c03e45ee5ca66807fd9eb64108060b46dea0931`.
+- SHA-256: `ca72b095bd025812174b00cf70597b22ab0ddd0bea8f7085b2c90899427d611c`.
 - `ENTREGA_MODULO6_20261102/LectoAventura-aventura-gamificacion.apk` es un checkpoint anterior y no debe sustituir el APK integrado vigente.
 - El backend integrado pasó 16 validaciones HTTP de lectura, Familia y Aventura el 03/11/2026; el fixture dejó la misión de ejemplo con tres cuentos. Las 13 validaciones de Escuela también pasaron en una base aislada.
 - La aceptación en teléfono sigue pendiente: `adb devices -l` volvió a mostrar la lista vacía después de activar la depuración USB. Windows reportó “Dispositivo desconocido”, pero la consulta actual de dispositivos USB no obtuvo su ID; falta el dato de hardware para identificar el controlador.
