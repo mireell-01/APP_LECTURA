@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,7 +34,15 @@ fun LecturaInteractivaScreen(estado: EstadoLectura, onVolver: ()->Unit, onReinte
     BackHandler(onBack=onVolver)
     val s=estado.sesion
     val enabled=!estado.cargando && !estado.puedeReintentar
-    Column(Modifier.fillMaxSize().background(Paper).verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+    val scrollState=rememberScrollState()
+    val keyboard=LocalSoftwareKeyboardController.current
+    LaunchedEffect(estado.resultado) {
+        if(estado.resultado!=null) {
+            keyboard?.hide()
+            scrollState.scrollTo(0)
+        }
+    }
+    Column(Modifier.fillMaxSize().background(Paper).verticalScroll(scrollState).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         TextButton(onClick=onVolver) { Text("‹ Volver a mis cuentos") }
         Text(s?.titulo ?: "Preparamos tu aventura…",fontSize=27.sp,lineHeight=32.sp,fontWeight=FontWeight.Black,color=Ink)
         if (estado.cargando) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Violet)
@@ -58,11 +67,7 @@ fun LecturaInteractivaScreen(estado: EstadoLectura, onVolver: ()->Unit, onReinte
                 }
                 estado.resultado!=null -> {
                     val r=estado.resultado
-                    Text(if(r.explicacionModelada) "Descubramos cómo pensarlo" else if(r.correcta==false) "Una pista para explorar" else "Tu respuesta quedó guardada",fontSize=22.sp,fontWeight=FontWeight.Bold,color=Violet)
-                    Text(r.retroalimentacion,fontSize=20.sp,lineHeight=29.sp,color=Ink)
-                    ApoyoDePista(r)
-                    if(r.correcta==false && !r.cerrada) Text("Pista ${r.pistasUsadas} de 3 · Intento ${r.intentos}",color=Ink)
-                    Button(onClick=onContinuar){Text(if(r.cerrada) "Continuar" else "Probar otra vez")}
+                    ResultadoRespuesta(r,enabled,onContinuar) { ApoyoDePista(r) }
                 }
                 else -> LecturaEnCurso(s,enabled,onResponder,onFinalizar)
             }
@@ -159,5 +164,5 @@ private fun Actividad(item: ActividadLectura,s: SesionLectura,enabled:Boolean,on
     }
     val answerReady=when(item.modalidad){"ESCRITURA"->text.isNotBlank();"ORDENAMIENTO"->ordered.isNotEmpty();else->selected.isNotEmpty()}
     val whyReady=!item.requiereJustificacion || if(s.rangoEdad=="R1")whyId!=null else why.isNotBlank()
-    Button(onClick={onResponder(RespuestaLectura(opcionIds=if(item.modalidad=="ORDENAMIENTO")ordered else if(item.modalidad=="SELECCION")selected else emptyList(),oracionIds=if(item.modalidad=="EVIDENCIA")selected else emptyList(),texto=text,justificacion=why,justificacionOpcionId=whyId))},enabled=enabled && answerReady && whyReady,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text("Guardar mi respuesta")}
+    Button(onClick={onResponder(RespuestaLectura(opcionIds=if(item.modalidad=="ORDENAMIENTO")ordered else if(item.modalidad=="SELECCION")selected else emptyList(),oracionIds=if(item.modalidad=="EVIDENCIA")selected else emptyList(),texto=text,justificacion=why,justificacionOpcionId=whyId))},enabled=enabled && answerReady && whyReady,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(if(item.modalidad=="ESCRITURA") "Guardar mi idea" else "Comprobar mi respuesta")}
 }

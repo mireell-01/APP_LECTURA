@@ -1,0 +1,67 @@
+package com.lectoaventura.data.features.progreso
+
+import com.lectoaventura.data.features.aventura.readLimitedTo
+import com.lectoaventura.data.features.iam.repositories.HttpAccesoEstudianteRepository
+import com.lectoaventura.domain.features.iam.ErrorEstudiante
+import com.lectoaventura.domain.features.iam.ResultadoEstudiante
+import com.lectoaventura.domain.features.progreso.*
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import org.json.JSONObject
+
+class HttpPasaporteRepository(private val baseUrl: String, private val acceso: HttpAccesoEstudianteRepository) : PasaporteRepository {
+    override fun obtener(): PasaporteLector = synchronized(acceso) { request(true) }
+
+    private fun request(canRefresh: Boolean): PasaporteLector {
+        var token = acceso.tokenParaLectura()
+        if (token == null && canRefresh) {
+            val renewed = acceso.renovar()
+            if (renewed is ResultadoEstudiante.Correcto) token = acceso.tokenParaLectura()
+            if (renewed is ResultadoEstudiante.Fallo && renewed.error == ErrorEstudiante.SIN_CONEXION)
+                throw FalloPasaporte("No pudimos recuperar tu sesión. Reintenta cuando vuelva la conexión.")
+        }
+        if (token == null) throw FalloPasaporte("Vuelve a iniciar sesión para consultar tus logros.")
+        val connection = (URL(baseUrl.trimEnd('/') + "/yo/pasaporte").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"; connectTimeout = 5000; readTimeout = 10000
+            instanceFollowRedirects = false; useCaches = false
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Authorization", "Bearer $token")
+        }
+        try {
+            val status = connection.responseCode
+            if (status == 401 && canRefresh) {
+                val renewed = acceso.renovar()
+                if (renewed is ResultadoEstudiante.Correcto) return request(false)
+            }
+            if (status !in 200..299) throw FalloPasaporte(when (status) {
+                401, 403 -> "Vuelve a iniciar sesión para consultar tus logros."
+                429 -> "Espera un momento y vuelve a intentarlo."
+                else -> "No pudimos cargar tu pasaporte. Vuelve a intentarlo."
+            })
+            val root = JSONObject(connection.inputStream.use { String(it.readLimitedTo(250_000), Charsets.UTF_8) })
+            val streak = root.getJSONObject("racha")
+            val badges = root.getJSONArray("insignias"); require(badges.length() <= 100)
+            val worlds = root.getJSONArray("mundosCompletados"); require(worlds.length() <= 5)
+            val level = root.getInt("nivelLector")
+            val points = root.getInt("puntos")
+            val next = root.getInt("puntosSiguienteNivel")
+            require(points >= 0 && level >= 0 && next > points || (level == 0 && points == 0))
+            return PasaporteLector(
+                points, level, next, root.getInt("lecturasCompletadas"),
+                streak.getInt("diasActuales"), streak.getInt("mejorRacha"),
+                (0 until badges.length()).map { i ->
+                    val item = badges.getJSONObject(i)
+                    InsigniaLector(item.getString("codigo"), item.getString("nombre"), item.getString("descripcion"))
+                },
+                (0 until worlds.length()).map { i ->
+                    val item = worlds.getJSONObject(i)
+                    MundoCompletado(item.getString("id"), item.getString("codigo"), item.getString("nombre"), item.getInt("orden"))
+                },
+            )
+        } catch (error: FalloPasaporte) { throw error }
+        catch (_: IOException) { throw FalloPasaporte("No pudimos conectar. Vuelve a intentarlo.") }
+        catch (_: Exception) { throw FalloPasaporte("No pudimos interpretar tu pasaporte.") }
+        finally { connection.disconnect() }
+    }
+}

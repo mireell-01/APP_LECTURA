@@ -51,7 +51,7 @@ class HttpAventuraRepository(private val baseUrl: String) {
     }
 }
 
-internal fun InputStream.readLimitedTo(maxBytes: Int): ByteArray {
+fun InputStream.readLimitedTo(maxBytes: Int): ByteArray {
     require(maxBytes >= 0)
     val output = ByteArrayOutputStream(minOf(maxBytes, 8_192))
     val buffer = ByteArray(8_192)

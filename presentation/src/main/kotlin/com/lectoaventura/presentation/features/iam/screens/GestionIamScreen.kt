@@ -205,6 +205,22 @@ fun PanelIamScreen(sesion: SesionAdulto, estado: EstadoGestionIam, onEnviar: (So
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${avatarEstudiante(p.avatar)} ${p.alias}", style = MaterialTheme.typography.titleMedium)
                     Text(if (p.estado == "ACTIVO") "Perfil activo" else "Perfil suspendido")
+                    if (rol == RolAdulto.FAMILIAR && p.estado == "ACTIVO") {
+                        val progreso = estado.progresosFamiliares.firstOrNull { it.id == p.id }
+                        Text("Avance lector", style = MaterialTheme.typography.titleSmall)
+                        if (progreso == null) {
+                            Text("El avance estará disponible cuando el perfil tenga actividad.")
+                        } else {
+                            Text("${progreso.lecturasCompletadas} cuentos terminados")
+                            progreso.habilidades.forEach { habilidad ->
+                                Text("${habilidad.nombre} · ${habilidad.valor.toInt()}%")
+                                LinearProgressIndicator(
+                                    progress = { (habilidad.valor / 100.0).toFloat() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
                     TextButton(onClick = { perfil = p; abrir(FormularioIam.PIN) }, enabled = !estado.cargando) { Text("Cambiar PIN") }
                     TextButton(onClick = { confirmar = SolicitudIam.Exportar(p.id) }, enabled = !estado.cargando) { Text("Solicitar mis datos") }
                     TextButton(onClick = { confirmar = SolicitudIam.Eliminar(p.id) }, enabled = !estado.cargando) { Text("Solicitar eliminación") }

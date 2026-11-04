@@ -3,6 +3,7 @@ package com.lectoaventura.presentation
 import androidx.compose.runtime.Composable
 import com.lectoaventura.presentation.features.iam.screens.CuentaEstudianteScreen
 import com.lectoaventura.domain.features.iam.AventuraEducativa
+import com.lectoaventura.domain.features.iam.MapaAventura
 import androidx.compose.runtime.key
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
@@ -36,6 +37,15 @@ import com.lectoaventura.presentation.features.iam.screens.FormularioIam
 import com.lectoaventura.presentation.features.iam.screens.FormularioIamScreen
 import com.lectoaventura.presentation.features.iam.screens.PanelIamScreen
 import com.lectoaventura.presentation.features.iam.state.EstadoGestionIam
+import com.lectoaventura.domain.features.progreso.EstadoProgreso
+import com.lectoaventura.domain.features.progreso.EstadoPasaporte
+import com.lectoaventura.domain.features.progreso.EstadoReto
+import com.lectoaventura.domain.features.escuela.EstadoEscuela
+import com.lectoaventura.domain.features.escuela.InstitucionDocente
+import com.lectoaventura.domain.features.escuela.ConsentimientoInstitucional
+import com.lectoaventura.presentation.features.escuela.EscuelaScreen
+import com.lectoaventura.domain.features.diagnostico.EstadoDiagnostico
+import com.lectoaventura.presentation.features.diagnostico.DiagnosticoScreen
 
 @Composable
 fun LectoAventuraApp(
@@ -58,6 +68,10 @@ fun LectoAventuraApp(
     onAccederCuenta: (String, String, Int?) -> Unit = { _, _, _ -> },
     onRecuperarEstudiante: (String) -> Unit = {},
     aventura: AventuraEducativa = AventuraEducativa(),
+    mapaAventura: MapaAventura? = null,
+    cargandoMapaAventura: Boolean = false,
+    errorMapaAventura: String? = null,
+    onReintentarMapaAventura: () -> Unit = {},
     cargandoAventura: Boolean = false,
     errorAventura: String? = null,
     onReintentarAventura: () -> Unit = {},
@@ -72,6 +86,29 @@ fun LectoAventuraApp(
     onCerrarCuento: () -> Unit = {},
     onReintentarDetalle: () -> Unit = {},
     lecturaInteractiva: (@Composable () -> Unit)? = null,
+    progreso: EstadoProgreso = EstadoProgreso(),
+    onActualizarProgreso: () -> Unit = {},
+    pasaporte: EstadoPasaporte = EstadoPasaporte(),
+    onActualizarPasaporte: () -> Unit = {},
+    reto: EstadoReto = EstadoReto(),
+    onActualizarReto: () -> Unit = {},
+    onResponderReto: (List<String>) -> Unit = {},
+    escuela: EstadoEscuela = EstadoEscuela(),
+    onCargarEscuela: () -> Unit = {},
+    onAsignarAula: (String, String, String, List<String>) -> Unit = { _, _, _, _ -> },
+    onDetalleAula: (String) -> Unit = {},
+    onCrearAula: (InstitucionDocente?, ConsentimientoInstitucional?, String, Int, Int) -> Unit = { _, _, _, _, _ -> },
+    onMatricularAula: (String, String, Int, Int, String) -> Unit = { _, _, _, _, _ -> },
+    onValorarRespuesta: (String, Int, String, String) -> Unit = { _, _, _, _ -> },
+    diagnostico: EstadoDiagnostico = EstadoDiagnostico(),
+    onSeleccionarDiagnostico: (String, Boolean) -> Unit = { _, _ -> },
+    onResponderDiagnostico: () -> Unit = {},
+    onContinuarDiagnostico: () -> Unit = {},
+    onPausarDiagnostico: () -> Unit = {},
+    onReanudarDiagnostico: () -> Unit = {},
+    onReintentarDiagnostico: () -> Unit = {},
+    onCerrarDiagnostico: () -> Unit = {},
+    onCerrarAvisoDiagnostico: () -> Unit = {},
 ) {
     var formularioIam by remember { mutableStateOf<FormularioIam?>(null) }
     var acceso by rememberSaveable { mutableStateOf<String?>(null) }
@@ -84,15 +121,49 @@ fun LectoAventuraApp(
         val sesionEstudiante = estudiante.sesion
         if (sesionEstudiante != null) {
             key(sesionEstudiante.perfil.id) {
-                if (lecturaInteractiva != null) lecturaInteractiva() else
+                if (diagnostico.visible) DiagnosticoScreen(
+                    diagnostico,
+                    onSeleccionarDiagnostico,
+                    onResponderDiagnostico,
+                    onContinuarDiagnostico,
+                    onPausarDiagnostico,
+                    onCerrarDiagnostico,
+                ) else if (lecturaInteractiva != null) lecturaInteractiva() else
                 InicioScreen(onSeleccionar = { avisoModulo = true }, perfilEstudiante = sesionEstudiante.perfil,
-                    aventura = aventura, cargandoAventura = cargandoAventura,
+                    aventura = aventura, mapaAventura = mapaAventura,
+                    cargandoMapaAventura = cargandoMapaAventura, errorMapaAventura = errorMapaAventura,
+                    onReintentarMapaAventura = onReintentarMapaAventura,
+                    cargandoAventura = cargandoAventura,
                     errorAventura = errorAventura, onReintentarAventura = onReintentarAventura,
                     biblioteca = biblioteca, edadBiblioteca = edadBiblioteca, dificultadBiblioteca = dificultadBiblioteca,
                     onFiltroBiblioteca = onFiltroBiblioteca, cuentoAbierto = cuentoAbierto,
                     cargandoDetalleCuento = cargandoDetalleCuento, errorDetalleCuento = errorDetalleCuento,
                     onAbrirCuento = onAbrirCuento, onCerrarCuento = onCerrarCuento, onReintentarDetalle = onReintentarDetalle,
+                    progreso = progreso.takeIf { it.estudianteId == sesionEstudiante.perfil.id } ?: EstadoProgreso(), onActualizarProgreso = onActualizarProgreso,
+                    pasaporte = pasaporte.takeIf { it.estudianteId == sesionEstudiante.perfil.id } ?: EstadoPasaporte(), onActualizarPasaporte = onActualizarPasaporte,
+                    reto = reto.takeIf { it.estudianteId == sesionEstudiante.perfil.id } ?: EstadoReto(),
+                    onActualizarReto = onActualizarReto, onResponderReto = onResponderReto,
+                    diagnosticoPausado = diagnostico.resumen?.estado == "PAUSADO",
+                    onReanudarDiagnostico = onReanudarDiagnostico,
                     cerrandoSesion = estudiante.cargando, onSalirEstudiante = { acceso = null; onSalirEstudiante() })
+            }
+            if ((diagnostico.noDisponible && diagnostico.error != null) || diagnostico.aviso != null && !diagnostico.visible) {
+                val paused = diagnostico.resumen?.estado == "PAUSADO"
+                AlertDialog(
+                    onDismissRequest = onCerrarAvisoDiagnostico,
+                    title = { Text(if (paused) "Diagnóstico pausado" else if (diagnostico.noDisponible) "Reto pendiente" else "Diagnóstico") },
+                    text = { Text(diagnostico.error ?: diagnostico.aviso.orEmpty()) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            if (paused) onReanudarDiagnostico()
+                            else if (diagnostico.noDisponible) onReintentarDiagnostico()
+                            else onCerrarAvisoDiagnostico()
+                        }) { Text(if (paused) "Continuar" else if (diagnostico.noDisponible) "Reintentar" else "Entendido") }
+                    },
+                    dismissButton = if (paused || diagnostico.noDisponible) ({
+                        TextButton(onClick = onCerrarAvisoDiagnostico) { Text("Después") }
+                    }) else null,
+                )
             }
         } else if (acceso == "FAMILIAR") {
             val sesionFamiliar = estadoAcceso.sesion
@@ -107,11 +178,23 @@ fun LectoAventuraApp(
                 else -> AccesoScreen("FAMILIAR", onVolver = { acceso = null; onLimpiarAcceso() },
                     estado = estadoAcceso, onEntrar = onEntrar, onFormulario = { formularioIam = it })
             }
-        } else {
-            CuentaEstudianteScreen(estudiante, onAccederCuenta, onLimpiarEstudiante, onRecuperarEstudiante) {
-                formularioIam = null
-                acceso = "FAMILIAR"
+    } else if (acceso == "DOCENTE") {
+        val docente = estadoAcceso.sesion?.roles?.contains(RolAdulto.DOCENTE) == true
+        when {
+            docente -> EscuelaScreen(escuela, onCargarEscuela, onDetalleAula, onCrearAula, onMatricularAula, biblioteca, onAsignarAula, onValorarRespuesta) {
+                acceso = null; onSalir(); onLimpiarEstudiante()
             }
+            estadoAcceso.sesion != null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Esta cuenta no tiene el rol docente.")
+                Button(onClick = { acceso = null; onSalir() }) { Text("Volver") }
+            }
+            else -> AccesoScreen("DOCENTE", onVolver = { acceso = null; onLimpiarAcceso() },
+                estado = estadoAcceso, onEntrar = onEntrar, onFormulario = { formularioIam = it })
+        }
+    } else {
+        CuentaEstudianteScreen(estudiante, onAccederCuenta, onLimpiarEstudiante, onRecuperarEstudiante,
+            onConfigurarAdulto = { formularioIam = null; acceso = "FAMILIAR" },
+            onAccesoDocente = { formularioIam = null; acceso = "DOCENTE"; onLimpiarAcceso() })
         }
         if (avisoModulo) AlertDialog(onDismissRequest = { avisoModulo = false },
             title = { Text("¡Ya estás dentro!") },

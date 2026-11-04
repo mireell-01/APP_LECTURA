@@ -18,7 +18,7 @@ import com.lectoaventura.presentation.R
 import com.lectoaventura.presentation.features.iam.state.EstadoEstudiante
 
 @Composable
-fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String, Int?) -> Unit, onLimpiar: () -> Unit, onRecuperar: (String) -> Unit = {}, onConfigurarAdulto: () -> Unit = {}) {
+fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String, Int?) -> Unit, onLimpiar: () -> Unit, onRecuperar: (String) -> Unit = {}, onConfigurarAdulto: () -> Unit = {}, onAccesoDocente: () -> Unit = {}) {
     var registro by rememberSaveable { mutableStateOf(false) }
     var recuperar by rememberSaveable { mutableStateOf(false) }
     var usuario by remember { mutableStateOf("") }
@@ -86,6 +86,9 @@ fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String,
             }
             if (!recuperar) TextButton(onClick = ::cambiarFormulario, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth()) {
                 Text(if (registro) "Ya tengo cuenta · Iniciar sesión" else "No tengo cuenta · Registrarme")
+            }
+            if (!registro && !recuperar) TextButton(onClick = onAccesoDocente, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth()) {
+                Text("Acceso docente")
             }
         }
     }

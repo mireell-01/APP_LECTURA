@@ -8,6 +8,7 @@ data class EstadoGestionIam(
     val error: Boolean = false,
     val completadas: Int = 0,
     val perfiles: List<PerfilGestionIam> = emptyList(),
+    val progresosFamiliares: List<ProgresoPerfilFamiliar> = emptyList(),
     val consentimientos: List<ConsentimientoIam> = emptyList(),
     val secretoMfa: String? = null,
     val codigosRecuperacion: List<String>? = null,

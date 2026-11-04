@@ -1,6 +1,7 @@
 package com.lectoaventura.data.features.iam.repositories
 
 import com.lectoaventura.domain.features.iam.*
+import com.lectoaventura.domain.features.progreso.HabilidadLector
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONArray
@@ -62,11 +63,39 @@ internal class HttpGestionIamRepository(private val baseUrl: String, private val
                 val perfiles = JSONArray(request("estudiantes", "GET"))
                 val consentimientos = JSONArray(request("consentimientos", "GET"))
                 require(perfiles.length() <= 1000 && consentimientos.length() <= 1000)
+                val progresosFamiliares = try {
+                    val resultado = JSONObject(request("yo/familia/perfiles-progreso", "GET"))
+                    val filas = resultado.getJSONArray("perfiles")
+                    require(filas.length() <= 6)
+                    (0 until filas.length()).map { i ->
+                        val fila = filas.getJSONObject(i)
+                        val habilidadesJson = fila.getJSONArray("habilidades")
+                        require(habilidadesJson.length() == 5)
+                        val habilidades = (0 until habilidadesJson.length()).map { j ->
+                            val h = habilidadesJson.getJSONObject(j)
+                            val valor = h.getDouble("valor")
+                            require(valor.isFinite() && valor in 0.0..100.0)
+                            val items = h.getInt("itemsContados")
+                            require(items >= 0)
+                            HabilidadLector(h.getString("codigo"), h.getString("nombre"), valor, items,
+                                if (h.isNull("nivel")) null else h.getString("nivel"),
+                                h.getString("etiqueta"), h.getBoolean("aReforzar"))
+                        }
+                        require(habilidades.map { it.codigo }.toSet() == setOf("LIT", "INF", "VOC", "CRI", "ARG"))
+                        val resumen = fila.getJSONObject("resumen")
+                        val lecturas = resumen.getInt("lecturasCompletadas")
+                        require(lecturas >= 0)
+                        ProgresoPerfilFamiliar(fila.getString("id"), fila.getString("alias"),
+                            fila.getString("avatarCodigo"), habilidades, lecturas)
+                    }
+                } catch (e: FalloHttp) {
+                    if (e.status == 403) emptyList() else throw e
+                }
                 DatosIam(perfiles = (0 until perfiles.length()).map { i -> perfiles.getJSONObject(i).let {
                     PerfilGestionIam(it.getString("id"), it.getString("alias"), it.getString("avatarCodigo"), it.getString("estado"))
                 } }, consentimientos = (0 until consentimientos.length()).map { i -> consentimientos.getJSONObject(i).let {
                     ConsentimientoIam(it.getString("id"), it.getString("tipo"), it.getString("versionPolitica"), it.getBoolean("revocado"))
-                } })
+                } }, progresosFamiliares = progresosFamiliares)
             }
             is SolicitudIam.Consentir -> {
                 val body = JSONObject().put("tipo", s.tipo).put("versionPolitica", s.version.trim())

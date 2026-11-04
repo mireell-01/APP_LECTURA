@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import com.lectoaventura.presentation.R
 import com.lectoaventura.domain.features.iam.PerfilEstudiante
 import com.lectoaventura.domain.features.iam.AventuraEducativa
+import com.lectoaventura.domain.features.iam.MapaAventura
 import com.lectoaventura.domain.features.iam.LecturaEducativa
 import com.lectoaventura.domain.features.biblioteca.CuentoBiblioteca
 import com.lectoaventura.domain.features.biblioteca.EstadoBiblioteca
@@ -46,6 +47,12 @@ import com.lectoaventura.presentation.features.iam.screens.avatarEstudiante
 import androidx.compose.ui.text.style.TextOverflow
 import kotlin.math.cos
 import kotlin.math.sin
+import com.lectoaventura.domain.features.progreso.EstadoProgreso
+import com.lectoaventura.domain.features.progreso.EstadoPasaporte
+import com.lectoaventura.domain.features.progreso.EstadoReto
+import com.lectoaventura.domain.features.progreso.PasaporteLector
+import com.lectoaventura.domain.features.progreso.RetoDelDia
+import com.lectoaventura.presentation.features.progreso.PerfilLectorPanel
 
 private val Ink = Color(0xFF210951)
 private val Violet = Color(0xFF6428F5)
@@ -64,6 +71,10 @@ fun InicioScreen(
     cerrandoSesion: Boolean = false,
     onSalirEstudiante: () -> Unit = {},
     aventura: AventuraEducativa = AventuraEducativa(),
+    mapaAventura: MapaAventura? = null,
+    cargandoMapaAventura: Boolean = false,
+    errorMapaAventura: String? = null,
+    onReintentarMapaAventura: () -> Unit = {},
     cargandoAventura: Boolean = false,
     errorAventura: String? = null,
     onReintentarAventura: () -> Unit = {},
@@ -77,6 +88,15 @@ fun InicioScreen(
     onAbrirCuento: (String) -> Unit = {},
     onCerrarCuento: () -> Unit = {},
     onReintentarDetalle: () -> Unit = {},
+    progreso: EstadoProgreso = EstadoProgreso(),
+    onActualizarProgreso: () -> Unit = {},
+    pasaporte: EstadoPasaporte = EstadoPasaporte(),
+    onActualizarPasaporte: () -> Unit = {},
+    reto: EstadoReto = EstadoReto(),
+    onActualizarReto: () -> Unit = {},
+    onResponderReto: (List<String>) -> Unit = {},
+    diagnosticoPausado: Boolean = false,
+    onReanudarDiagnostico: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var aviso by rememberSaveable { mutableStateOf<String?>(null) }
@@ -99,10 +119,21 @@ fun InicioScreen(
                 MagicHeader(nombre = perfilEstudiante?.alias ?: "lector", avatarCodigo = perfilEstudiante?.avatarCodigo, onProfile = { tab = 3 }, onStars = { tab = 2 })
                 Column(Modifier.fillMaxWidth().widthIn(max = 620.dp).padding(horizontal = 14.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    when (tab) {
+                    if (tab == 2) {
+                        PageTitle("Mis grandes logros", "Tus puntos y avances guardados.")
+                        if (perfilEstudiante == null) InfoCard("Tu pasaporte", "Inicia sesión para guardar tus logros.") {}
+                        else {
+                            PasaportePanel(pasaporte, onActualizarPasaporte)
+                            RetoPanel(reto, onActualizarReto, onResponderReto)
+                        }
+                    } else when (tab) {
                         0 -> {
                             PageTitle("Tu aventura de lectura", "Explora los mundos disponibles.")
-                            ContenidoPublicado(aventura, cargandoAventura, errorAventura, onReintentarAventura) { onAbrirCuento(it.versionId) }
+                            if (diagnosticoPausado) InfoCard("Tu reto quedó guardado", "Puedes continuar el diagnóstico cuando estés listo.") {
+                                MagicButton("Continuar diagnóstico  ➜", onClick = onReanudarDiagnostico)
+                            }
+                            if (perfilEstudiante != null) MapaAventuraPanel(mapaAventura, cargandoMapaAventura, errorMapaAventura, onReintentarMapaAventura)
+                            ContenidoPublicado(aventura, mapaAventura, cargandoAventura, errorAventura, onReintentarAventura) { onAbrirCuento(it.versionId) }
                         }
                         1 -> {
                             PageTitle("Un mundo de historias", "Elige un cuento para leer y explorar.")
@@ -127,6 +158,7 @@ fun InicioScreen(
                                 Text("No has iniciado sesión. Elige tu perfil para entrar.", fontSize = 13.sp, color = Muted)
                             }
                             if (perfilEstudiante != null) {
+                                PerfilLectorPanel(progreso, onActualizarProgreso, onAbrirCuento)
                                 InfoCard(perfilEstudiante.alias, "Tu sesión de estudiante está iniciada.") {
                                     Text("Puedes cerrar tu sesión con el botón de abajo.")
                                 }
@@ -179,6 +211,7 @@ fun InicioScreen(
 @Composable
 private fun ContenidoPublicado(
     aventura: AventuraEducativa,
+    mapa: MapaAventura?,
     cargando: Boolean,
     error: String?,
     reintentar: () -> Unit,
@@ -192,14 +225,18 @@ private fun ContenidoPublicado(
         }
         aventura.mundos.isEmpty() -> Text("Aún no hay mundos ni lecturas disponibles.", color = Muted)
         else -> aventura.mundos.sortedBy { it.orden }.forEach { mundo ->
+            val estadoMundo = mapa?.mundos?.firstOrNull { it.id == mundo.id }
+            val disponible = estadoMundo?.estado == "DISPONIBLE" || estadoMundo?.estado == "COMPLETADO"
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White)
                 .border(2.dp, Color(0xFFE2D6FF), RoundedCornerShape(22.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("🌎 ${mundo.nombre}", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Ink)
+                Text("Estado: ${estadoMundo?.estado?.etiquetaMundo() ?: "EN ESPERA"}", fontSize = 13.sp, color = Muted)
                 mundo.misiones.sortedBy { it.orden }.forEach { mision ->
-                    Text(mision.titulo, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Muted)
+                    val estadoMision = estadoMundo?.misiones?.firstOrNull { it.id == mision.id }
+                    Text("${mision.titulo} · ${estadoMision?.estado?.etiquetaMision() ?: "PENDIENTE"}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Muted)
                     mision.lecturas.forEach { lectura ->
-                        TextButton(onClick = { onLectura(lectura) }, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(onClick = { onLectura(lectura) }, enabled = disponible, modifier = Modifier.fillMaxWidth()) {
                             Text("📖  ${lectura.titulo}  ›", modifier = Modifier.fillMaxWidth(), color = Violet)
                         }
                     }
@@ -208,6 +245,123 @@ private fun ContenidoPublicado(
             }
         }
     }
+}
+
+@Composable
+private fun MapaAventuraPanel(mapa: MapaAventura?, cargando: Boolean, error: String?, reintentar: () -> Unit) {
+    when {
+        cargando && mapa == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        error != null && mapa == null -> InfoCard("No se pudo actualizar tu mapa", error) {
+            TextButton(onClick = reintentar) { Text("Volver a intentar") }
+        }
+        mapa == null -> InfoCard("Preparando tu mapa", "Conectando tu avance guardado.") {}
+        else -> InfoCard("Tu mapa está al día", "Tienes ${mapa.mundos.count { it.estado == "DISPONIBLE" }} mundos disponibles de ${mapa.mundos.size}.") {
+            TextButton(onClick = reintentar) { Text("Actualizar mapa") }
+        }
+    }
+}
+
+@Composable
+private fun PasaportePanel(estado: EstadoPasaporte, actualizar: () -> Unit) {
+    val pasaporte = estado.pasaporte
+    val error = estado.error
+    when {
+        estado.cargando && pasaporte == null -> CircularProgressIndicator()
+        error != null && pasaporte == null -> InfoCard("No se pudo cargar tu pasaporte", error) {
+            TextButton(onClick = actualizar) { Text("Volver a intentar") }
+        }
+        pasaporte == null -> InfoCard("Tu pasaporte te espera", "Completa una lectura para registrar tus primeros puntos.") {
+            TextButton(onClick = actualizar) { Text("Actualizar") }
+        }
+        else -> PasaporteResumen(pasaporte, error, estado.cargando, actualizar)
+    }
+}
+
+@Composable
+private fun PasaporteResumen(pasaporte: PasaporteLector, error: String?, cargando: Boolean, actualizar: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White)
+        .border(2.dp, Color(0xFFE2D6FF), RoundedCornerShape(24.dp)).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Nivel lector ${pasaporte.nivelLector}", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Ink)
+        Text("${pasaporte.puntos} puntos  ·  ${pasaporte.lecturasCompletadas} lecturas", color = Violet, fontWeight = FontWeight.Bold)
+        LinearProgressIndicator(
+            progress = { if (pasaporte.puntosSiguienteNivel == 0) 0f else (pasaporte.puntos.toFloat() / pasaporte.puntosSiguienteNivel).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Text("Siguiente nivel: ${pasaporte.puntosSiguienteNivel} puntos", color = Muted, fontSize = 13.sp)
+        Text("Racha actual: ${pasaporte.diasRacha} días  ·  Mejor: ${pasaporte.mejorRacha}", color = Ink)
+        Text("Mundos completados: ${pasaporte.mundosCompletados.size}", color = Ink)
+        Text("Insignias: ${pasaporte.insignias.size}", color = Ink)
+        pasaporte.insignias.forEach { Text("🏅 ${it.nombre}: ${it.descripcion}", color = Muted, fontSize = 13.sp) }
+        error?.let { Text(it, color = Muted, fontSize = 12.sp) }
+        TextButton(onClick = actualizar, enabled = !cargando) { Text(if (cargando) "Actualizando…" else "Actualizar pasaporte") }
+    }
+}
+
+@Composable
+private fun RetoPanel(estado: EstadoReto, actualizar: () -> Unit, responder: (List<String>) -> Unit) {
+    val reto = estado.reto
+    val error = estado.error
+    var seleccion by remember(reto?.id) { mutableStateOf(emptySet<String>()) }
+    when {
+        estado.cargando && reto == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        error != null && reto == null -> InfoCard("No pudimos abrir el reto", error) {
+            TextButton(onClick = actualizar) { Text("Volver a intentar") }
+        }
+        reto == null -> InfoCard("Reto del día", "Abre una actividad breve para practicar tu habilidad más débil.") {
+            TextButton(onClick = actualizar) { Text("Cargar reto") }
+        }
+        else -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White)
+            .border(2.dp, Color(0xFFE2D6FF), RoundedCornerShape(24.dp)).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Reto del día · ${reto.habilidad}", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Ink)
+            Text(reto.titulo, fontSize = 14.sp, color = Muted)
+            reto.contexto.takeLast(10).forEach { Text(it.texto, color = Ink, fontSize = 14.sp, lineHeight = 20.sp) }
+            Text(reto.enunciado, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
+            if (reto.instrucciones.isNotBlank()) Text(reto.instrucciones, color = Muted, fontSize = 13.sp)
+            if (reto.estado == "COMPLETADO") {
+                Text("¡Reto completado! Tus puntos ya están guardados.", color = Color(0xFF07844B), fontWeight = FontWeight.Bold)
+            } else {
+                reto.opciones.forEach { opcion ->
+                    FilterChip(
+                        selected = opcion.id in seleccion,
+                        onClick = {
+                            seleccion = if (reto.multiple) {
+                                if (opcion.id in seleccion) seleccion - opcion.id else seleccion + opcion.id
+                            } else setOf(opcion.id)
+                        },
+                        label = { Text(opcion.texto) },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                estado.resultado?.let { resultado ->
+                    Text(
+                        if (resultado.correcta) "¡Correcto! Ganaste ${resultado.puntosOtorgados} puntos."
+                        else resultado.retroalimentacion ?: "Vuelve al texto e inténtalo otra vez.",
+                        color = if (resultado.correcta) Color(0xFF07844B) else Muted,
+                    )
+                }
+                error?.let { Text(it, color = Muted, fontSize = 12.sp) }
+                Button(
+                    onClick = { responder(seleccion.toList()) },
+                    enabled = seleccion.isNotEmpty() && !estado.enviando,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(if (estado.enviando) "Revisando…" else "Enviar respuesta") }
+            }
+        }
+    }
+}
+
+private fun String.etiquetaMundo(): String = when (this) {
+    "DISPONIBLE" -> "DISPONIBLE"
+    "COMPLETADO" -> "COMPLETADO"
+    else -> "BLOQUEADO"
+}
+
+private fun String.etiquetaMision(): String = when (this) {
+    "COMPLETADA" -> "COMPLETADA"
+    "EN_CURSO" -> "EN CURSO"
+    else -> "PENDIENTE"
 }
 
 @Composable

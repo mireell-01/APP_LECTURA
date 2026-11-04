@@ -8,7 +8,15 @@ param(
 $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot -Parent
 $tools = Join-Path $project '.tools'
-$sdk = Join-Path $env:LOCALAPPDATA 'Android/Sdk'
+$sdkCandidates = @()
+if ($env:ANDROID_SDK_ROOT) { $sdkCandidates += $env:ANDROID_SDK_ROOT }
+if ($env:ANDROID_HOME) { $sdkCandidates += $env:ANDROID_HOME }
+if ($env:USERPROFILE) { $sdkCandidates += Join-Path $env:USERPROFILE 'AppData/Local/Android/Sdk' }
+if ($env:LOCALAPPDATA) { $sdkCandidates += Join-Path $env:LOCALAPPDATA 'Android/Sdk' }
+$sdkCandidates = @($sdkCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique)
+$sdk = $sdkCandidates | Where-Object { Test-Path -LiteralPath (Join-Path $_ 'platforms/android-36/android.jar') } | Select-Object -First 1
+if (!$sdk) { $sdk = $sdkCandidates | Select-Object -First 1 }
+if (!$sdk) { $sdk = Join-Path $env:LOCALAPPDATA 'Android/Sdk' }
 $archive = Join-Path $env:TEMP 'lectura-jdk17.zip'
 $jdkDirectory = Join-Path $tools 'jdk17'
 if (!(Test-Path -LiteralPath $jdkDirectory)) {
