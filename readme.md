@@ -1,12 +1,18 @@
 # LectoAventura Android
 
-Aplicación móvil con Kotlin, Jetpack Compose y Clean Architecture. Contiene cinco módulos Gradle: `app`, `domain`, `application`, `data` y `presentation`. Incluye selección de estudiante, docente o familiar y login adulto conectado al backend, con validación, MFA cuando corresponde y cierre de sesión. El acceso infantil, los paneles y la renovación de sesión están pendientes.
+Aplicación móvil con Kotlin, Jetpack Compose y Clean Architecture. Contiene cinco módulos Gradle: `app`, `domain`, `application`, `data` y `presentation`. Están integrados los recorridos de identidad/acceso, biblioteca, lectura interactiva, diagnóstico, familia, perfil/progreso, escuela/docente y aventura/gamificación.
 
 Consultar [la revisión de requisitos](docs/REVISION_REQUISITOS.md) para conocer las diferencias con el Word y el orden de implementación.
 
-Android nativo es el canal confirmado. La bienvenida comprueba la disponibilidad del backend mediante `/health`, con reintento y sin bloquear la interfaz. En debug usa el host del emulador `10.0.2.2`; en release el host permanece pendiente de configuración. Login y logout utilizan `/auth/login` y `/auth/logout`. Las cuentas deben existir y tener correo verificado en el backend.
+## Estado integrado (corte 04/11/2026)
 
-La sesión vive en memoria y sobrevive a la rotación, pero requiere volver a entrar tras reiniciar el proceso o vencer el token. No se almacenan contraseñas ni tokens en disco. Para probar en un teléfono conectado por USB, configurar el host de debug a `127.0.0.1` y ejecutar `adb reverse tcp:3000 tcp:3000`.
+Verificación automatizada vigente: Android `:application:test` 9/9 y `:data:testDebugUnitTest` 46/46; backend `npm run check` y 55/55 pruebas unitarias aprobadas el 04/11. Las integraciones HTTP aisladas registradas el 03/11 cubren lectura/familia/aventura y escuela. La compilación integrada y lint pasaron; lint reportó 11 advertencias y ningún error.
+
+APK de exposición: `../ENTREGA_EXPO_20261103/LectoAventura-expo.apk`; SHA-256 `a5576830aa995338ea6eb0a61c03e45ee5ca66807fd9eb64108060b46dea0931`. La aceptación manual completa sigue pendiente: ADB no ve el celular y la carga de aventura demo está pendiente porque esta sesión no puede acceder a la instancia MariaDB aislada. No se consultó ni modificó `bd_lectura`. La verificación de correo con un proveedor real también requiere configurar SMTP.
+
+Android nativo es el canal confirmado. La bienvenida comprueba la disponibilidad del backend mediante `/health`, con reintento y sin bloquear la interfaz. En debug usa el host del emulador `10.0.2.2`; el APK de exposición se compila con el reenvío local de USB y release queda pendiente de configurar. El servidor autoriza los roles y las operaciones de cada cuenta.
+
+El token de acceso vive en memoria y no se almacena en disco. La cookie de renovación se cifra con Android Keystore y puede restaurar la sesión al volver a abrir la app; el servidor controla su vigencia y revocación. Las contraseñas nunca se guardan. Para probar en un teléfono conectado por USB, compilar para `127.0.0.1` y ejecutar `adb reverse tcp:3000 tcp:3000`.
 
 ### Preparación automática en Windows
 
@@ -43,7 +49,7 @@ app/             Arranque Android e inyección de dependencias
 domain/          Entidades y contratos, Kotlin independiente de Android
 application/     Casos de uso y puertos, Kotlin independiente de Android
 data/            Adaptadores de API y persistencia local
-presentation/    Pantallas Compose, estado y futuros ViewModels
+presentation/    Pantallas Compose, estado y ViewModels
 gradle/          Catálogo de versiones y Gradle Wrapper
 docs/            Documentación de arquitectura
 ```
@@ -54,11 +60,13 @@ Consultar [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) para conocer los paquetes
 
 ## Verificación de esta entrega
 
-Se prepararon JDK 17 portátil, SDK Platform 36, Build Tools 35 y Platform Tools. Se corrigió la incompatibilidad del BOM de Compose usando 2026.02.01, compatible con SDK 36 y AGP 8.13.2.
+El JDK 17, SDK Platform 36, Build Tools 35 y Platform Tools están disponibles. La última `:app:assembleDebug` y `:app:lintDebug` terminaron correctamente; lint mantiene 11 avisos y ningún error. El artefacto corresponde al SHA-256 indicado arriba.
 
-Pasaron siete pruebas: tres de los casos de uso de acceso y cuatro del adaptador HTTP con servidor local de prueba. `:app:assembleDebug` generó `app/build/outputs/apk/debug/app-debug.apk` y `apksigner verify` confirmó su firma debug. No hay emulador ni dispositivo conectado para comprobar visualmente la interfaz. El backend local no está encendido: el acceso con una cuenta real requiere una prueba posterior.
+El 04/11 se ejecutaron de nuevo las pruebas Android: 9 de `application` y 46 de `data`, sin fallas. El backend pasó `npm run check` y 55 pruebas unitarias. Las pruebas integradas HTTP registradas el 03/11 usaron bases sintéticas aisladas; no equivalen a aceptación en dispositivo.
 
-Android Lint terminó sin errores; quedan siete avisos de versiones más recientes de dependencias y uno sobre un directorio de recursos vacío. Para repetir esa revisión:
+ADB logra iniciar su daemon con acceso local, pero `adb devices -l` devuelve una lista vacía. La prueba visual del recorrido completo en teléfono continúa pendiente; el detalle está en [la guía de exposición](../GUIA_EXPOSICION_LECTOAVENTURA.md). No modificar la base `bd_lectura` para preparar la demo.
+
+Para repetir el lint:
 
 ```powershell
 rtk proxy powershell -NoProfile -File scripts/preparar-compilacion.ps1 -Lint
