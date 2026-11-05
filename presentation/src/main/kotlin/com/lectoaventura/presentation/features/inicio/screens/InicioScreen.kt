@@ -326,19 +326,28 @@ private fun RetoPanel(estado: EstadoReto, actualizar: () -> Unit, responder: (Li
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                estado.resultado?.let { resultado ->
-                    Text(
-                        if (resultado.correcta) "¡Correcto! Ganaste ${resultado.puntosOtorgados} puntos."
-                        else resultado.retroalimentacion ?: "Vuelve al texto e inténtalo otra vez.",
-                        color = if (resultado.correcta) Color(0xFF07844B) else Muted,
-                    )
-                }
                 error?.let { Text(it, color = Muted, fontSize = 12.sp) }
                 Button(
                     onClick = { responder(seleccion.toList()) },
                     enabled = seleccion.isNotEmpty() && !estado.enviando,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(if (estado.enviando) "Revisando…" else "Enviar respuesta") }
+            }
+            estado.resultado?.let { resultado ->
+                val retroalimentacion = resultado.retroalimentacion?.takeIf { it.isNotBlank() }
+                val mensaje = if (resultado.correcta) {
+                    "¡Correcto! Ganaste ${resultado.puntosOtorgados} puntos." +
+                        (retroalimentacion?.let { " $it" } ?: "")
+                } else {
+                    "Todavía no. ${retroalimentacion ?: "Vuelve al texto e inténtalo otra vez."}"
+                }
+                Text(
+                    mensaje,
+                    color = if (resultado.correcta) Color(0xFF07844B) else Color(0xFFAA2942),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
+                    lineHeight = 23.sp,
+                )
             }
         }
     }
