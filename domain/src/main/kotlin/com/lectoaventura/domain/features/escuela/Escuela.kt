@@ -7,16 +7,28 @@ data class EstudianteAula(val id:String,val alias:String,val avatarCodigo:String
 data class RespuestaDocente(val id:String,val estudianteId:String,val alias:String,val titulo:String,val enunciado:String,val contenido:Map<String,String>,val pistasUsadas:Int,val habilidad:String,val versionId:String)
 data class RubricaDocente(val nivel:Int,val nombre:String,val descripcion:String)
 data class AsignacionDocente(val id:String,val titulo:String,val fechaLimite:String,val estado:String,val destinatarios:Int,val completadas:Int)
-data class EstadoEscuela(val aulas:List<AulaDocente> = emptyList(),val instituciones:List<InstitucionDocente> = emptyList(),val consentimientos:List<ConsentimientoInstitucional> = emptyList(),val estudiantes:List<EstudianteAula> = emptyList(),val respuestas:List<RespuestaDocente> = emptyList(),val rubrica:List<RubricaDocente> = emptyList(),val asignaciones:List<AsignacionDocente> = emptyList(),val cargando:Boolean = false,val error:String? = null,val mensaje:String? = null,val asignando:Boolean = false)
+data class MisionAsignableDocente(val id:String,val titulo:String,val mundo:String)
+data class TarjetaAccesoDocente(val alias:String,val avatarCodigo:String,val codigoAula:String,val aula:String,val pin:String)
+data class CredencialImportadaDocente(val fila:Int,val id:String,val alias:String,val avatarCodigo:String,val pin:String)
+data class FilaRechazadaImportacion(val fila:Int,val alias:String,val motivo:String)
+data class ResultadoImportacionCsv(val credenciales:List<CredencialImportadaDocente>,val rechazadas:List<FilaRechazadaImportacion>)
+data class InformeImportacionCsv(val creados:Int,val rechazadas:List<FilaRechazadaImportacion>)
+data class ActividadDetalleDocente(val id:String,val enunciado:String,val habilidad:String,val correcta:Boolean?,val pistasUsadas:Int,val evidencias:List<String>)
+data class SesionDetalleDocente(val id:String,val titulo:String,val estado:String,val iniciadaEn:String,val finalizadaEn:String?,val cantidadRespuestas:Int,val tasaAciertoSinPista:Double?,val pistasUsadas:Int,val respuestas:List<ActividadDetalleDocente>)
+data class DetalleEstudianteDocente(val id:String,val alias:String,val sesiones:List<SesionDetalleDocente>)
+data class EstadoEscuela(val aulas:List<AulaDocente> = emptyList(),val instituciones:List<InstitucionDocente> = emptyList(),val consentimientos:List<ConsentimientoInstitucional> = emptyList(),val estudiantes:List<EstudianteAula> = emptyList(),val respuestas:List<RespuestaDocente> = emptyList(),val rubrica:List<RubricaDocente> = emptyList(),val asignaciones:List<AsignacionDocente> = emptyList(),val misionesAsignables:List<MisionAsignableDocente> = emptyList(),val detalleEstudiante:DetalleEstudianteDocente? = null,val tarjetasAcceso:List<TarjetaAccesoDocente> = emptyList(),val informeImportacion:InformeImportacionCsv? = null,val cargando:Boolean = false,val error:String? = null,val mensaje:String? = null,val asignando:Boolean = false)
 data class NuevaAula(val id:String,val institucionId:String,val consentimientoId:String,val nombre:String,val grado:Int,val anioLectivo:Int)
 data class NuevoEstudianteAula(val id:String,val alias:String,val anioNacimiento:Int,val mesNacimiento:Int,val avatarCodigo:String,val pin:String)
-data class NuevaAsignacion(val id:String,val versionId:String,val titulo:String,val fechaLimite:String,val estudianteIds:List<String>)
+data class NuevaAsignacion(val id:String,val versionId:String?,val titulo:String,val fechaLimite:String,val estudianteIds:List<String>,val misionId:String? = null)
 interface EscuelaRepository {
     fun contexto(): Pair<List<InstitucionDocente>,List<ConsentimientoInstitucional>>
     fun listar(): List<AulaDocente>
     fun detalle(id:String): Triple<List<EstudianteAula>,List<RubricaDocente>,List<AsignacionDocente>>
+    fun historialEstudiante(aulaId:String,estudianteId:String):DetalleEstudianteDocente
+    fun misionesDisponibles(aulaId:String):List<MisionAsignableDocente>
     fun crear(input:NuevaAula):String
     fun matricular(aulaId:String,input:NuevoEstudianteAula)
+    fun importarCsv(aulaId:String,contenido:String):ResultadoImportacionCsv
     fun asignar(aulaId:String,input:NuevaAsignacion)
     fun pendientes(aulaId:String):Pair<List<RespuestaDocente>,List<RubricaDocente>>
     fun valorar(respuestaId:String,nivel:Int,retroalimentacion:String)

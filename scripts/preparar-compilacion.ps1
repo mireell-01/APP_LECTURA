@@ -52,10 +52,10 @@ if ($Lint) {
 } elseif ($SoloCompilar) {
     & rtk proxy .\gradlew.bat :app:assembleDebug :app:lintDebug "-PlecturaApiBaseUrl=$ApiBaseUrl" --console=plain
 } elseif ($SoloPruebas) {
-    & rtk proxy .\gradlew.bat :application:test :data:testDebugUnitTest --rerun-tasks --console=plain
+    & rtk proxy .\gradlew.bat :application:test :data:testDebugUnitTest :presentation:testDebugUnitTest --console=plain
 } elseif ($Limpiar) {
-    & rtk proxy .\gradlew.bat :app:clean :application:test :data:testDebugUnitTest :app:assembleDebug :app:lintDebug "-PlecturaApiBaseUrl=$ApiBaseUrl" --no-watch-fs --console=plain
+    & rtk proxy .\gradlew.bat :app:clean :application:test :data:testDebugUnitTest :presentation:testDebugUnitTest :app:assembleDebug :app:lintDebug "-PlecturaApiBaseUrl=$ApiBaseUrl" --no-watch-fs --console=plain
 } else {
-    & rtk proxy .\gradlew.bat :application:test :data:testDebugUnitTest :app:assembleDebug :app:lintDebug "-PlecturaApiBaseUrl=$ApiBaseUrl" --console=plain
+    & rtk proxy .\gradlew.bat :application:test :data:testDebugUnitTest :presentation:testDebugUnitTest :app:assembleDebug :app:lintDebug "-PlecturaApiBaseUrl=$ApiBaseUrl" --console=plain
 }
 exit $LASTEXITCODE

@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.lectoaventura.domain.features.lectura.*
 import com.lectoaventura.presentation.features.lectura.viewmodels.EstadoLectura
 import com.lectoaventura.presentation.features.inicio.screens.RemoteLibraryImage
+import com.lectoaventura.presentation.components.OpcionRespuesta
 import kotlin.math.roundToInt
 
 private val Ink=Color(0xFF210951)
@@ -135,10 +136,10 @@ private fun Actividad(item: ActividadLectura,s: SesionLectura,enabled:Boolean,on
     Text(item.instrucciones,color=Ink)
     when(item.modalidad) {
         "SELECCION" -> item.opciones.forEach { option ->
-            FilterChip(selected=option.id in selected,onClick={selected=if(item.multiple) if(option.id in selected)selected-option.id else selected+option.id else listOf(option.id)},enabled=enabled,label={Text(option.texto,fontSize=18.sp)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp))
+            OpcionRespuesta(texto=option.texto,seleccionada=option.id in selected,multiple=item.multiple,onSeleccionar={selected=if(item.multiple) if(option.id in selected)selected-option.id else selected+option.id else listOf(option.id)},enabled=enabled)
         }
         "EVIDENCIA" -> s.oraciones.forEach { sentence ->
-            FilterChip(selected=sentence.id in selected,onClick={selected=if(sentence.id in selected)selected-sentence.id else selected+sentence.id},enabled=enabled,label={Text(sentence.texto,fontSize=18.sp)},modifier=Modifier.fillMaxWidth().heightIn(min=52.dp))
+            OpcionRespuesta(texto=sentence.texto,seleccionada=sentence.id in selected,multiple=true,onSeleccionar={selected=if(sentence.id in selected)selected-sentence.id else selected+sentence.id},enabled=enabled)
         }
         "ORDENAMIENTO" -> {
             Text("Mantén pulsado un paso y arrástralo, o usa los botones Subir y Bajar.",color=Ink)
@@ -159,7 +160,7 @@ private fun Actividad(item: ActividadLectura,s: SesionLectura,enabled:Boolean,on
     }
     if(item.requiereJustificacion) {
         Text("¿Por qué piensas eso?",fontWeight=FontWeight.Bold,color=Ink)
-        if(s.rangoEdad=="R1") item.justificaciones.forEach { option -> FilterChip(selected=whyId==option.id,onClick={whyId=option.id},enabled=enabled,label={Text(option.texto)},modifier=Modifier.fillMaxWidth()) }
+        if(s.rangoEdad=="R1") item.justificaciones.forEach { option -> OpcionRespuesta(texto=option.texto,seleccionada=whyId==option.id,onSeleccionar={whyId=option.id},enabled=enabled) }
         else OutlinedTextField(value=why,onValueChange={if(it.length<=500)why=it},enabled=enabled,label={Text("Mi razón")},modifier=Modifier.fillMaxWidth(),minLines=2,supportingText={Text("${why.length}/500")})
     }
     val answerReady=when(item.modalidad){"ESCRITURA"->text.isNotBlank();"ORDENAMIENTO"->ordered.isNotEmpty();else->selected.isNotEmpty()}

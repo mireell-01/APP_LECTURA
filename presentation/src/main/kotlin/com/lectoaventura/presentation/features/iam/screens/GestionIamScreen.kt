@@ -212,12 +212,26 @@ fun PanelIamScreen(sesion: SesionAdulto, estado: EstadoGestionIam, onEnviar: (So
                             Text("El avance estará disponible cuando el perfil tenga actividad.")
                         } else {
                             Text("${progreso.lecturasCompletadas} cuentos terminados")
+                            val minutosLectura = (progreso.tiempoLectura7DiasSegundos + 30) / 60
+                            Text("Tiempo estimado en los últimos 7 días: $minutosLectura min")
+                            Text("Se calcula entre abrir y terminar cuentos y puede incluir pausas.", style = MaterialTheme.typography.bodySmall)
                             progreso.habilidades.forEach { habilidad ->
                                 Text("${habilidad.nombre} · ${habilidad.valor.toInt()}%")
                                 LinearProgressIndicator(
                                     progress = { (habilidad.valor / 100.0).toFloat() },
                                     modifier = Modifier.fillMaxWidth(),
                                 )
+                            }
+                            if (progreso.recomendacionesAcompanamiento.isNotEmpty()) {
+                                Text("Ideas para acompañar en casa", style = MaterialTheme.typography.titleSmall)
+                                progreso.recomendacionesAcompanamiento.forEach { recomendacion ->
+                                    Card(Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(recomendacion.habilidad, style = MaterialTheme.typography.labelLarge)
+                                            Text(recomendacion.consejo)
+                                        }
+                                    }
+                                }
                             }
                         }
                     }

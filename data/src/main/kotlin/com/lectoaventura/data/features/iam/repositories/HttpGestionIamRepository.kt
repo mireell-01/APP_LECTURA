@@ -85,8 +85,25 @@ internal class HttpGestionIamRepository(private val baseUrl: String, private val
                         val resumen = fila.getJSONObject("resumen")
                         val lecturas = resumen.getInt("lecturasCompletadas")
                         require(lecturas >= 0)
+                        val tiempoLectura = resumen.optLong("tiempoLectura7DiasSegundos", 0L)
+                        require(tiempoLectura in 0L..604800L)
+                        val recomendacionesJson = fila.optJSONArray("recomendacionesAcompanamiento") ?: JSONArray()
+                        require(recomendacionesJson.length() <= 5)
+                        val recomendaciones = (0 until recomendacionesJson.length()).map { j ->
+                            val recomendacion = recomendacionesJson.getJSONObject(j)
+                            val codigo = recomendacion.getString("codigo")
+                            require(codigo in setOf("LIT", "INF", "VOC", "CRI", "ARG"))
+                            val consejo = recomendacion.getString("consejo")
+                            require(consejo.isNotBlank() && consejo.length <= 500)
+                            RecomendacionAcompanamientoFamiliar(
+                                codigo,
+                                recomendacion.getString("habilidad"),
+                                consejo,
+                            )
+                        }
+                        require(recomendaciones.map { it.codigo }.toSet().size == recomendaciones.size)
                         ProgresoPerfilFamiliar(fila.getString("id"), fila.getString("alias"),
-                            fila.getString("avatarCodigo"), habilidades, lecturas)
+                            fila.getString("avatarCodigo"), habilidades, lecturas, tiempoLectura, recomendaciones)
                     }
                 } catch (e: FalloHttp) {
                     if (e.status == 403) emptyList() else throw e

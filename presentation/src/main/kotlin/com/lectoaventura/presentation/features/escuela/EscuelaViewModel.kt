@@ -8,8 +8,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import com.lectoaventura.domain.features.escuela.*
 import java.util.UUID
-import java.time.LocalDate
-import java.time.ZoneOffset
+import java.time.Instant
+import java.time.temporal.ChronoUnit
 import java.util.concurrent.Executors
 
 class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() {
@@ -37,11 +37,22 @@ class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() 
     fun detalle(id: String) = operar { current ->
         val detail = repository.detalle(id)
         val pending = repository.pendientes(id)
+        val missions = repository.misionesDisponibles(id)
         current.copy(
             estudiantes = detail.first,
             rubrica = detail.second,
             asignaciones = detail.third,
+            misionesAsignables = missions,
             respuestas = pending.first,
+            detalleEstudiante = null,
+            informeImportacion = null,
+            mensaje = null,
+        )
+    }
+
+    fun historialEstudiante(aulaId: String, estudianteId: String) = operar { current ->
+        current.copy(
+            detalleEstudiante = repository.historialEstudiante(aulaId, estudianteId),
             mensaje = null,
         )
     }
@@ -59,13 +70,50 @@ class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() 
     fun matricular(aulaId: String, alias: String, nacimiento: Int, mes: Int, pin: String) {
         if (alias.isBlank() || pin.length != 4) { estado = estado.copy(error = "Completa el alias y un PIN de cuatro dígitos."); return }
         operar { current ->
+            val aula = current.aulas.firstOrNull { it.id == aulaId }
+                ?: error("Actualiza las aulas antes de matricular estudiantes.")
             repository.matricular(
                 aulaId,
                 NuevoEstudianteAula(UUID.randomUUID().toString(), alias.trim(), nacimiento, mes, "BUHO", pin),
             )
-            val data = repository.detalle(aulaId)
-            current.copy(estudiantes = data.first, mensaje = "Estudiante matriculado.", error = null)
+            val refreshedClassrooms = runCatching { repository.listar() }.getOrNull()
+            val refreshedStudents = runCatching { repository.detalle(aulaId).first }.getOrNull()
+            current.copy(
+                aulas = refreshedClassrooms ?: current.aulas,
+                estudiantes = refreshedStudents ?: current.estudiantes,
+                tarjetasAcceso = current.tarjetasAcceso + TarjetaAccesoDocente(alias.trim(), "BUHO", aula.codigo, aula.nombre, pin),
+                mensaje = if (refreshedStudents != null)
+                    "Estudiante matriculado. Su tarjeta de acceso está lista para imprimir."
+                else
+                    "Estudiante matriculado y tarjeta lista. Actualiza el aula para ver la lista.",
+                error = null,
+            )
         }
+    }
+
+    fun limpiarTarjetasAcceso() {
+        estado = estado.copy(tarjetasAcceso = emptyList())
+    }
+
+    fun importarCsv(aulaId: String, contenido: String) = operar { current ->
+        val aula = current.aulas.firstOrNull { it.id == aulaId }
+            ?: error("Actualiza las aulas antes de importar estudiantes.")
+        val result = repository.importarCsv(aulaId, contenido)
+        val refreshedClassrooms = runCatching { repository.listar() }.getOrNull()
+        val refreshedStudents = runCatching { repository.detalle(aulaId).first }.getOrNull()
+        current.copy(
+            aulas = refreshedClassrooms ?: current.aulas,
+            estudiantes = refreshedStudents ?: current.estudiantes,
+            tarjetasAcceso = current.tarjetasAcceso + result.credenciales.map {
+                TarjetaAccesoDocente(it.alias, it.avatarCodigo, aula.codigo, aula.nombre, it.pin)
+            },
+            informeImportacion = InformeImportacionCsv(result.credenciales.size, result.rechazadas),
+            mensaje = if (refreshedStudents != null)
+                "Importación lista: ${result.credenciales.size} estudiantes matriculados y ${result.rechazadas.size} filas rechazadas."
+            else
+                "Importación lista y tarjetas conservadas. Actualiza el aula para ver a los estudiantes.",
+            error = null,
+        )
     }
 
     fun asignar(aulaId: String, versionId: String, titulo: String, estudiantes: List<String>) {
@@ -73,7 +121,7 @@ class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() 
             estado = estado.copy(error = "Selecciona al menos un estudiante.")
             return
         }
-        val limite = LocalDate.now(ZoneOffset.UTC).plusDays(7).atStartOfDay().toInstant(ZoneOffset.UTC).toString()
+        val limite = Instant.now().plus(7, ChronoUnit.DAYS).toString()
         operar { current ->
             repository.asignar(
                 aulaId,
@@ -85,6 +133,28 @@ class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() 
                 aulas = aulas,
                 asignaciones = detail.third,
                 mensaje = "Lectura asignada por siete días.",
+                error = null,
+            )
+        }
+    }
+
+    fun asignarMision(aulaId: String, misionId: String, titulo: String, estudiantes: List<String>) {
+        if (estudiantes.isEmpty()) {
+            estado = estado.copy(error = "Selecciona al menos un estudiante.")
+            return
+        }
+        val limite = Instant.now().plus(7, ChronoUnit.DAYS).toString()
+        operar { current ->
+            repository.asignar(
+                aulaId,
+                NuevaAsignacion(UUID.randomUUID().toString(), null, titulo, limite, estudiantes, misionId),
+            )
+            val aulas = repository.listar()
+            val detail = repository.detalle(aulaId)
+            current.copy(
+                aulas = aulas,
+                asignaciones = detail.third,
+                mensaje = "Misión asignada por siete días.",
                 error = null,
             )
         }

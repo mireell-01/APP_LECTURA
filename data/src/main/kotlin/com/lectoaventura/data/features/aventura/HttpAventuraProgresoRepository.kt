@@ -54,6 +54,7 @@ class HttpAventuraProgresoRepository(
                     EstadoMisionAventura(
                         mission.getString("id"), mission.optString("estado", "PENDIENTE"),
                         mission.optInt("totalLecturas"), mission.optInt("lecturasCompletadas"),
+                        mission.optBoolean("asignadaPorDocente"),
                     )
                 })
             })

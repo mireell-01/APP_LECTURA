@@ -48,10 +48,57 @@ class HttpEscuelaRepository(private val base:String,private val acceso:HttpAcces
         val assignments=j.array("asignaciones").let{a->(0 until a.length()).map{a.getJSONObject(it).let{x->AsignacionDocente(x.getString("id"),x.getString("titulo"),x.getString("fechaLimite"),x.getString("estado"),x.getInt("destinatarios"),x.optInt("completadas"))}}}
         return Triple(students,rubric(j),assignments)
     }
+    override fun misionesDisponibles(aulaId:String):List<MisionAsignableDocente> =
+        request("GET","aulas/$aulaId/misiones-disponibles").array("misiones").let{rows->
+            (0 until rows.length()).map{rows.getJSONObject(it).let{mission->
+                MisionAsignableDocente(mission.getString("id"),mission.getString("titulo"),mission.getString("mundo"))
+            }}
+        }
+    override fun historialEstudiante(aulaId:String,estudianteId:String):DetalleEstudianteDocente {
+        val j=request("GET","aulas/$aulaId/estudiantes/$estudianteId/detalle")
+        val sesiones=j.array("sesiones").let{rows->(0 until rows.length()).map{index->
+            rows.getJSONObject(index).let{sesion->
+                val respuestas=sesion.array("respuestas").let{answers->(0 until answers.length()).map{answerIndex->
+                    answers.getJSONObject(answerIndex).let{answer->
+                        val evidence=answer.array("evidencias").let{items->(0 until items.length()).map{items.getString(it)}}
+                        ActividadDetalleDocente(answer.getString("id"),answer.getString("enunciado"),answer.getString("habilidad"),if(answer.isNull("correcta"))null else answer.getBoolean("correcta"),answer.getInt("pistasUsadas"),evidence)
+                    }
+                }}
+                SesionDetalleDocente(sesion.getString("id"),sesion.getString("titulo"),sesion.getString("estado"),sesion.getString("iniciadaEn"),if(sesion.isNull("finalizadaEn"))null else sesion.getString("finalizadaEn"),sesion.getInt("cantidadRespuestas"),if(sesion.isNull("tasaAciertoSinPista"))null else sesion.getDouble("tasaAciertoSinPista"),sesion.getInt("pistasUsadas"),respuestas)
+            }
+        }}
+        val student=j.getJSONObject("estudiante")
+        return DetalleEstudianteDocente(student.getString("id"),student.getString("alias"),sesiones)
+    }
     private fun rubric(j:JSONObject)=j.getJSONArray("rubrica").let{a->(0 until a.length()).map{a.getJSONObject(it).let{x->RubricaDocente(x.getInt("nivel"),x.getString("nombre"),x.getString("descripcion"))}}}
     override fun crear(input:NuevaAula)=request("POST","aulas",JSONObject().put("id",input.id).put("institucionId",input.institucionId).put("consentimientoId",input.consentimientoId).put("nombre",input.nombre).put("grado",input.grado).put("anioLectivo",input.anioLectivo)).getString("codigo")
     override fun matricular(aulaId:String,input:NuevoEstudianteAula){request("POST","aulas/$aulaId/estudiantes",JSONObject().put("id",input.id).put("alias",input.alias).put("anioNacimiento",input.anioNacimiento).put("mesNacimiento",input.mesNacimiento).put("avatarCodigo",input.avatarCodigo).put("pin",input.pin))}
-    override fun asignar(aulaId:String,input:NuevaAsignacion){request("POST","aulas/$aulaId/asignaciones",JSONObject().put("id",input.id).put("versionId",input.versionId).put("titulo",input.titulo).put("fechaLimite",input.fechaLimite).put("estudianteIds",JSONArray(input.estudianteIds)))}
+    override fun importarCsv(aulaId:String,contenido:String):ResultadoImportacionCsv {
+        require(contenido.isNotBlank() && contenido.length <= 100000)
+        val response=request("POST","aulas/$aulaId/matriculas/importacion",JSONObject().put("csv",contenido))
+        val credentials=response.array("creados").let{rows->
+            require(rows.length() <= 60)
+            (0 until rows.length()).map{rows.getJSONObject(it).let{row->
+                val pin=row.getString("pin")
+                require(Regex("^\\d{4}$").matches(pin))
+                CredencialImportadaDocente(row.getInt("fila"),row.getString("id"),row.getString("alias"),row.getString("avatarCodigo"),pin)
+            }}
+        }
+        val rejected=response.array("rechazados").let{rows->
+            require(rows.length() <= 60)
+            (0 until rows.length()).map{rows.getJSONObject(it).let{row->
+                FilaRechazadaImportacion(row.getInt("fila"),row.getString("alias"),row.getString("motivo"))
+            }}
+        }
+        require(credentials.map{it.fila}.toSet().intersect(rejected.map{it.fila}.toSet()).isEmpty())
+        return ResultadoImportacionCsv(credentials,rejected)
+    }
+    override fun asignar(aulaId:String,input:NuevaAsignacion){
+        val body=JSONObject().put("id",input.id).put("titulo",input.titulo).put("fechaLimite",input.fechaLimite).put("estudianteIds",JSONArray(input.estudianteIds))
+        input.versionId?.let{body.put("versionId",it)}
+        input.misionId?.let{body.put("misionId",it)}
+        request("POST","aulas/$aulaId/asignaciones",body)
+    }
     override fun pendientes(aulaId:String):Pair<List<RespuestaDocente>,List<RubricaDocente>> {
         val j=request("GET","aulas/$aulaId/respuestas-abiertas");val answers=j.array("respuestas").let{a->(0 until a.length()).map{a.getJSONObject(it).let{x->val content=x.getJSONObject("contenido");val values=linkedMapOf<String,String>();listOf("texto","justificacion").forEach{k->if(!content.isNull(k))values[k]=content.getString(k)};RespuestaDocente(x.getString("id"),x.getString("estudianteId"),x.getString("alias"),x.getString("titulo"),x.getString("enunciado"),values,x.getInt("pistasUsadas"),x.getString("habilidad"),x.getString("versionId"))}}}
         return answers to rubric(j)

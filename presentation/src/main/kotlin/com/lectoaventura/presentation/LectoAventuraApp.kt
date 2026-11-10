@@ -96,9 +96,13 @@ fun LectoAventuraApp(
     escuela: EstadoEscuela = EstadoEscuela(),
     onCargarEscuela: () -> Unit = {},
     onAsignarAula: (String, String, String, List<String>) -> Unit = { _, _, _, _ -> },
+    onAsignarMisionAula: (String, String, String, List<String>) -> Unit = { _, _, _, _ -> },
     onDetalleAula: (String) -> Unit = {},
+    onHistorialEstudiante: (String, String) -> Unit = { _, _ -> },
+    onLimpiarTarjetasDocente: () -> Unit = {},
     onCrearAula: (InstitucionDocente?, ConsentimientoInstitucional?, String, Int, Int) -> Unit = { _, _, _, _, _ -> },
     onMatricularAula: (String, String, Int, Int, String) -> Unit = { _, _, _, _, _ -> },
+    onImportarCsvAula: (String, String) -> Unit = { _, _ -> },
     onValorarRespuesta: (String, Int, String, String) -> Unit = { _, _, _, _ -> },
     diagnostico: EstadoDiagnostico = EstadoDiagnostico(),
     onSeleccionarDiagnostico: (String, Boolean) -> Unit = { _, _ -> },
@@ -181,7 +185,7 @@ fun LectoAventuraApp(
     } else if (acceso == "DOCENTE") {
         val docente = estadoAcceso.sesion?.roles?.contains(RolAdulto.DOCENTE) == true
         when {
-            docente -> EscuelaScreen(escuela, onCargarEscuela, onDetalleAula, onCrearAula, onMatricularAula, biblioteca, onAsignarAula, onValorarRespuesta) {
+            docente -> EscuelaScreen(escuela, onCargarEscuela, onDetalleAula, onCrearAula, onMatricularAula, onImportarCsvAula, biblioteca, onAsignarAula, onAsignarMisionAula, onValorarRespuesta, onHistorialEstudiante, onLimpiarTarjetasDocente) {
                 acceso = null; onSalir(); onLimpiarEstudiante()
             }
             estadoAcceso.sesion != null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -8,7 +8,13 @@ data class MundoEducativo(val id: String, val nombre: String, val orden: Int, va
 data class MisionEducativa(val id: String, val titulo: String, val orden: Int, val lecturas: List<LecturaEducativa>)
 data class MapaAventura(val mundos: List<EstadoMundoAventura> = emptyList())
 data class EstadoMundoAventura(val id: String, val estado: String, val misiones: List<EstadoMisionAventura>)
-data class EstadoMisionAventura(val id: String, val estado: String, val totalLecturas: Int, val lecturasCompletadas: Int)
+data class EstadoMisionAventura(
+    val id: String,
+    val estado: String,
+    val totalLecturas: Int,
+    val lecturasCompletadas: Int,
+    val asignadaPorDocente: Boolean = false,
+)
 data class LecturaEducativa(val id: String, val versionId: String, val titulo: String, val rangoEdad: String,
     val dificultad: Int, val tipoTexto: String, val tematica: String, val parrafos: List<String>)
 

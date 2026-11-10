@@ -3,7 +3,6 @@ package com.lectoaventura.presentation.features.diagnostico
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,19 +13,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.lectoaventura.domain.features.diagnostico.EstadoDiagnostico
+import com.lectoaventura.presentation.components.OpcionRespuesta
 
 @Composable
 fun DiagnosticoScreen(
@@ -37,16 +35,18 @@ fun DiagnosticoScreen(
     onPausar: () -> Unit,
     onSalir: () -> Unit,
 ) {
+    val scrollState = rememberScrollState()
+    LaunchedEffect(estado.resumen?.item?.id, estado.respuesta) { scrollState.scrollTo(0) }
     BackHandler(enabled = estado.resumen?.finalizado != true) { onPausar() }
     Surface(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+            Modifier.fillMaxSize().verticalScroll(scrollState).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             val summary = estado.resumen
             val response = estado.respuesta
             val currentItem = summary?.item
-            Text("Reto de lectura", style = MaterialTheme.typography.headlineLarge)
+            Text("Mi diagnóstico inicial", style = MaterialTheme.typography.headlineLarge)
             when {
                 estado.cargando && summary == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
                 summary?.finalizado == true -> {
@@ -102,27 +102,13 @@ fun DiagnosticoScreen(
                     Text(item.instrucciones, style = MaterialTheme.typography.titleMedium)
                     Text(item.enunciado, style = MaterialTheme.typography.headlineSmall)
                     item.opciones.forEach { option ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                if (item.multiple) {
-                                    Checkbox(
-                                        checked = option.id in estado.seleccionadas,
-                                        onCheckedChange = { onSeleccionar(option.id, true) },
-                                        enabled = !estado.cargando,
-                                    )
-                                } else {
-                                    RadioButton(
-                                        selected = option.id in estado.seleccionadas,
-                                        onClick = { onSeleccionar(option.id, false) },
-                                        enabled = !estado.cargando,
-                                    )
-                                }
-                                Text(option.texto, modifier = Modifier.weight(1f).padding(vertical = 12.dp))
-                            }
-                        }
+                        OpcionRespuesta(
+                            texto = option.texto,
+                            seleccionada = option.id in estado.seleccionadas,
+                            onSeleccionar = { onSeleccionar(option.id, item.multiple) },
+                            multiple = item.multiple,
+                            enabled = !estado.cargando,
+                        )
                     }
                     estado.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                     Button(
@@ -135,7 +121,7 @@ fun DiagnosticoScreen(
                     }
                 }
                 else -> {
-                    Text(estado.error ?: "Preparando tu reto inicial…")
+                    Text(estado.error ?: "Preparando tu diagnóstico inicial…")
                     Spacer(Modifier.height(8.dp))
                     if (summary != null && !summary.finalizado) {
                         Button(onClick = onContinuar, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth()) {

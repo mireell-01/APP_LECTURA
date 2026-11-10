@@ -1,5 +1,7 @@
 package com.lectoaventura.presentation.features.inicio.screens
 
+import com.lectoaventura.presentation.components.OpcionRespuesta
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -227,8 +229,15 @@ private fun ContenidoPublicado(
                 mundo.misiones.sortedBy { it.orden }.forEach { mision ->
                     val estadoMision = estadoMundo?.misiones?.firstOrNull { it.id == mision.id }
                     Text("${mision.titulo} · ${estadoMision?.estado?.etiquetaMision() ?: "PENDIENTE"}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Muted)
+                    if (estadoMision?.asignadaPorDocente == true) {
+                        Text("Misión del docente", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Violet)
+                    }
                     mision.lecturas.forEach { lectura ->
-                        TextButton(onClick = { onLectura(lectura) }, enabled = disponible, modifier = Modifier.fillMaxWidth()) {
+                        TextButton(
+                            onClick = { onLectura(lectura) },
+                            enabled = disponible || estadoMision?.asignadaPorDocente == true,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                             Text("📖  ${lectura.titulo}  ›", modifier = Modifier.fillMaxWidth(), color = Violet)
                         }
                     }
@@ -294,7 +303,7 @@ private fun PasaporteResumen(pasaporte: PasaporteLector, error: String?, cargand
 private fun RetoPanel(estado: EstadoReto, actualizar: () -> Unit, responder: (List<String>) -> Unit) {
     val reto = estado.reto
     val error = estado.error
-    var seleccion by remember(reto?.id) { mutableStateOf(emptySet<String>()) }
+    var seleccion by remember(reto?.id, reto?.itemId) { mutableStateOf(emptySet<String>()) }
     when {
         estado.cargando && reto == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
         error != null && reto == null -> InfoCard("No pudimos abrir el reto", error) {
@@ -308,22 +317,23 @@ private fun RetoPanel(estado: EstadoReto, actualizar: () -> Unit, responder: (Li
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Reto del día · ${reto.habilidad}", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Ink)
             Text(reto.titulo, fontSize = 14.sp, color = Muted)
-            reto.contexto.takeLast(10).forEach { Text(it.texto, color = Ink, fontSize = 14.sp, lineHeight = 20.sp) }
+            reto.contexto.forEach { Text(it.texto, color = Ink, fontSize = 16.sp, lineHeight = 24.sp) }
             Text(reto.enunciado, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
             if (reto.instrucciones.isNotBlank()) Text(reto.instrucciones, color = Muted, fontSize = 13.sp)
             if (reto.estado == "COMPLETADO") {
                 Text("¡Reto completado! Tus puntos ya están guardados.", color = Color(0xFF07844B), fontWeight = FontWeight.Bold)
             } else {
                 reto.opciones.forEach { opcion ->
-                    FilterChip(
-                        selected = opcion.id in seleccion,
-                        onClick = {
+                    OpcionRespuesta(
+                        texto = opcion.texto,
+                        seleccionada = opcion.id in seleccion,
+                        multiple = reto.multiple,
+                        enabled = !estado.enviando && !estado.cargando,
+                        onSeleccionar = {
                             seleccion = if (reto.multiple) {
                                 if (opcion.id in seleccion) seleccion - opcion.id else seleccion + opcion.id
                             } else setOf(opcion.id)
                         },
-                        label = { Text(opcion.texto) },
-                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
                 error?.let { Text(it, color = Muted, fontSize = 12.sp) }
