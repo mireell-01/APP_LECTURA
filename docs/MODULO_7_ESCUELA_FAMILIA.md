@@ -1,6 +1,6 @@
 # Módulo 7: Escuela y familia
 
-Estado al 05/11/2026: implementación Android y backend compilada y validada automáticamente. El celular no se usa en esta etapa por decisión del usuario; su aceptación manual queda pendiente.
+Estado al 10/11/2026: implementación Android y backend compilada y validada automáticamente. El celular no se usa en esta etapa por decisión del usuario; su aceptación manual queda pendiente.
 
 ## Recorridos implementados en el código
 
@@ -14,10 +14,10 @@ Estado al 05/11/2026: implementación Android y backend compilada y validada aut
 ## Validación automática y aceptación pendiente
 
 - Gradle `test :app:assembleDebug :app:lintDebug` terminó con `BUILD SUCCESSFUL`; generó [app-debug.apk](../app/build/outputs/apk/debug/app-debug.apk). Se habilitó `android.useAndroidX=true` en `gradle.properties`.
-- La tarea `test` pasó. El módulo `data` tiene pruebas ejecutadas; `app`, `domain` y `presentation` informan `NO-SOURCE` para sus pruebas unitarias.
-- La integración backend de aula pasó 16 validaciones y midió p95 de 29,3 ms con 40 estudiantes. La integración de lectura/familia pasó 16 validaciones y midió p95 de 77,82 ms con 60 respuestas.
+- Pasaron 60 pruebas Android: 9 de application, 46 de data y 5 de presentation. Las de presentación verifican la selección de toda la fila y la distribución de ocho tarjetas A4 vertical/horizontal. Se corrigió el escalado PDF para usar puntos y respetar márgenes; los nombres largos usan elipsis. Lint: cero errores y 11 advertencias.
+- La integración backend de aula pasó 16 validaciones y midió p95 de 30,4 ms con 40 estudiantes. La integración de lectura/familia pasó 17 validaciones y midió p95 de 277,92 ms con 78 respuestas.
 - El tiempo familiar es una estimación basada en el intervalo entre abrir y terminar cada cuento, con un máximo de una hora por sesión. Puede incluir pausas; no representa tiempo activo exacto.
-- Falta recorrer los flujos docente y familiar con cuentas de exposición y confirmar en una impresión que la hoja A4 coloca todas las tarjetas correctamente. La integración CSV ya comprobó 39 filas válidas y una inválida.
+- Los accesos y perfiles de las cuentas de exposición pasaron sus verificaciones HTTP. Falta recorrer los flujos docente y familiar en el celular y comprobar una impresión física A4. La integración CSV comprobó 39 filas válidas y una inválida.
 - Falta aceptación visual y funcional en el celular. Esa prueba se realizará después, cuando el usuario tenga un cable disponible.
 
 ## Recorrido de aceptación

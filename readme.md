@@ -4,11 +4,11 @@ Aplicación móvil con Kotlin, Jetpack Compose y Clean Architecture. Contiene ci
 
 Consultar [la revisión de requisitos](docs/REVISION_REQUISITOS.md) para conocer las diferencias con el Word y el orden de implementación.
 
-## Estado integrado (corte 04/11/2026)
+## Entrega integrada — 10/11/2026
 
-Verificación automatizada vigente: Android `:application:test` 9/9 y `:data:testDebugUnitTest` 46/46; backend `npm run check` y 55/55 pruebas unitarias aprobadas el 04/11. Las integraciones HTTP aisladas registradas el 03/11 cubren lectura/familia/aventura y escuela. La compilación integrada y lint pasaron; lint reportó 11 advertencias y ningún error.
+Los siete módulos están implementados e integrados. [El informe de entrega](docs/ENTREGA_20261110.md) detalla pruebas y pendientes. Android aprobó 60 pruebas (9 application, 46 data y 5 presentation), ensamblado y lint: cero errores y 11 advertencias. Backend: 61 pruebas unitarias, 26 E2E IAM e integraciones de lectura, escuela y autoría aprobadas.
 
-APK de exposición: `../ENTREGA_EXPO_20261103/LectoAventura-expo.apk`; SHA-256 `2b753de690c532cf7710276b16810f1410924d06045908369147c163f2ee7064`. La aventura sintética de exposición está verificada en la base aislada; su contenido es una demo técnica sin validación pedagógica. El 09/11 ADB detectó el Mi Note 10 Pro y se inició la aceptación manual: la cuenta sintética llegó a una pregunta, pero falta confirmar el reintento tras restablecer el túnel USB y revisar mapa/pasaporte. No se consultó ni modificó `bd_lectura`. La verificación de correo con un proveedor real también requiere configurar SMTP.
+APK local: ../ENTREGA_EXPO_20261110/LectoAventura-expo.apk. SHA-256: 680b67cd1ddbbaf2438cfa0c5df48e3ea3a49d21674f783c13002411219f8544. Incluye selección desde toda la respuesta, diagnóstico con preguntas vinculadas al texto y corrección de tarjetas A4. La aceptación final de este APK en el celular y la impresión física quedan pendientes. El entorno es una demostración aislada; la entrega SMTP real y la aprobación pedagógica para estudiantes no están validadas.
 
 Android nativo es el canal confirmado. La bienvenida comprueba la disponibilidad del backend mediante `/health`, con reintento y sin bloquear la interfaz. En debug usa el host del emulador `10.0.2.2`; el APK de exposición se compila con el reenvío local de USB y release queda pendiente de configurar. El servidor autoriza los roles y las operaciones de cada cuenta.
 
@@ -22,7 +22,7 @@ Con `rtk`, `curl.exe` y el SDK de Android disponibles:
 rtk proxy powershell -NoProfile -File scripts/preparar-compilacion.ps1
 ```
 
-El script prepara un JDK 17 portátil en `.tools`, verifica su checksum, instala Platform 36 si falta y ejecuta las pruebas de application/data, la compilación debug y Android Lint. Los cambios de `JAVA_HOME` y `PATH` son locales al proceso; no modifican las variables globales del equipo.
+El script prepara un JDK 17 portátil en `.tools`, verifica su checksum, instala Platform 36 si falta y ejecuta las pruebas de application/data/presentation, la compilación debug y Android Lint. Los cambios de `JAVA_HOME` y `PATH` son locales al proceso; no modifican las variables globales del equipo.
 
 ## Abrir el proyecto
 
@@ -60,14 +60,10 @@ Consultar [docs/ARQUITECTURA.md](docs/ARQUITECTURA.md) para conocer los paquetes
 
 ## Verificación de esta entrega
 
-El JDK 17, SDK Platform 36, Build Tools 35 y Platform Tools están disponibles. La última `:app:assembleDebug` y `:app:lintDebug` terminaron correctamente; lint mantiene 11 avisos y ningún error. El artefacto corresponde al SHA-256 indicado arriba.
-
-El 04/11 se ejecutaron de nuevo las pruebas Android: 9 de `application` y 46 de `data`, sin fallas. El backend pasó `npm run check` y 55 pruebas unitarias. Las pruebas integradas HTTP registradas el 03/11 usaron bases sintéticas aisladas; no equivalen a aceptación en dispositivo.
-
-ADB logra iniciar su daemon con acceso local, pero `adb devices -l` devuelve una lista vacía. La prueba visual del recorrido completo en teléfono continúa pendiente; el detalle está en [la guía de exposición](../GUIA_EXPOSICION_LECTOAVENTURA.md). No modificar la base `bd_lectura` para preparar la demo.
-
-Para repetir el lint:
+Consulta [resultados, APK y aceptación final](docs/ENTREGA_20261110.md). Para repetir las verificaciones de Android:
 
 ```powershell
 rtk proxy powershell -NoProfile -File scripts/preparar-compilacion.ps1 -Lint
 ```
+
+La exposición usa MariaDB aislada en el puerto 3314. No modificar bd_lectura para preparar la demo.

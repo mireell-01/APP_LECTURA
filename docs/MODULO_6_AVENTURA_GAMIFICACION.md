@@ -1,20 +1,28 @@
-# Módulo 6: Aventura y gamificación (Android)
+# Módulo 6: Aventura y gamificación
 
-Actualizado el 09/11/2026.
+Actualizado el 10/11/2026. Implementado y verificado automáticamente; falta la aceptación del APK integrado en el celular. Véase [la entrega completa](ENTREGA_20261110.md).
 
-La app consulta el mapa personalizado, combina el estado de los mundos y las misiones con el catálogo de lecturas, presenta el pasaporte del estudiante y deja responder el reto diario. Los repositorios autenticados comparten la sesión de IAM sin exponer el token a Compose.
+## Funciones disponibles
 
-## Verificación y APK
+- Mapa personalizado de cinco mundos, misiones y lecturas con estado persistido. Completar un mundo requiere las misiones y el umbral de maestría configurados; el diagnóstico fija la ubicación inicial.
+- La finalización de lecturas actualiza progreso, puntos y racha en la misma transacción. Los asientos de puntos y las insignias son idempotentes.
+- Pasaporte con nivel, cuentos terminados, puntos, racha, insignias y mundos completados.
+- Reto diario con texto completo, pregunta publicada y retroalimentación del servidor. Prioriza una habilidad débil y evita repeticiones recientes; excluye los ítems técnicos heredados y reemplaza un reto pendiente que los contenga.
+- La respuesta correcta del diagnóstico inicial no suma puntos. Android distingue ese recorrido del reto diario, que muestra sus puntos y su resultado final.
+- Selección de respuestas desde toda la fila, con estados accesibles y bloqueo durante el envío.
 
-- El 09/11, con JDK 17, `:app:assembleDebug` y `:app:lintDebug` terminaron con `BUILD SUCCESSFUL`; lint reportó 11 advertencias y ningún error. `:application:test` y `:data:testDebugUnitTest` se forzaron y pasaron 55 pruebas en total, sin fallos.
-- APK integrado vigente para la exposición: `../../ENTREGA_EXPO_20261103/LectoAventura-expo.apk`.
-- SHA-256: `2b753de690c532cf7710276b16810f1410924d06045908369147c163f2ee7064`.
-- `ENTREGA_MODULO6_20261102/LectoAventura-aventura-gamificacion.apk` es un checkpoint anterior y no debe sustituir el APK integrado vigente.
-- El backend integrado pasó 16 validaciones HTTP de lectura, Familia y Aventura el 03/11/2026; el fixture dejó la misión base con tres cuentos. Las 13 validaciones de Escuela también pasaron en una base aislada. El 04/11 se repitieron `demo:verify-expo-accounts` (incluye el HTTP 409 esperado mientras el diagnóstico siga pendiente), `demo:verify-expo-adventure` y `demo:verify-expo-admin`.
-- El 09/11 ADB detectó el Mi Note 10 Pro y se instaló el APK integrado verificado. El perfil activo sigue en el diagnóstico R3 (7/15 respuestas); la respuesta correcta del diagnóstico no suma puntos. El reto diario sigue pendiente y tiene 15 puntos configurados. El reporte «Ítem de integración VOC-2» permitió detectar que una fixture técnica podía quedar asignada; la API corregida la reemplaza por una pregunta con contexto del cuento. La prueba integrada pasó y la app se reinició en el teléfono; falta confirmar visualmente el nuevo reto.
-- La base aislada de exposición contiene 15 misiones/cuentos técnicos distintos, tres por mundo, más cinco reglas de insignia etiquetadas como DEMO. El 05/11 pasaron el validador de contenido, la siembra y el verificador actualizado; la comprobación exige tres misiones DEMO por cada mundo y que todas las preguntas sean compatibles con las habilidades de su mundo.
-- El 04/11 `test:adventure:badges` se repitió y pasó: no otorga por ubicación, otorga al cumplir criterios y mantiene la idempotencia; la prueba revierte sus fixtures. `npm run check` también pasó tras ajustar el verificador al campo `detail` del error HTTP.
-- El reto diario muestra ahora el acierto, los puntos y la retroalimentación incluso cuando la respuesta completa el reto; las respuestas incorrectas muestran «Todavía no» y la explicación disponible. El APK con este cambio se compiló y pasó lint.
-- El contenido está marcado explícitamente como sintético y sin validación pedagógica; solo se debe usar en la exposición, no con estudiantes reales. Las propuestas editoriales siguen pendientes de revisión docente.
-- MariaDB y la API de exposición están disponibles en el puerto aislado 3314 y `127.0.0.1:3000`; el lanzador confirmó `bd_lectura_mod3_test_20261024` y el datadir de `.diagnostico`. No se consultó ni modificó `bd_lectura`.
-- El 09/11 la integración escolar pasó 16 validaciones, incluida la sustitución de un reto pendiente con fixture técnica. La verificación agregada de la base aislada confirmó cero retos pendientes que aún usen los prompts técnicos. El APK no cambió; la corrección está en el backend.
+## Verificación actual
+
+La base aislada contiene 15 misiones DEMO, tres por cada mundo y con cuentos distintos, más cinco reglas de insignia. El verificador del 10/11 confirma preguntas compatibles con las habilidades de cada mundo. La prueba de insignias confirma que no se otorgan solo por la ubicación diagnóstica, se otorgan al cumplir los criterios y no se duplican.
+
+La integración de lectura pasó 17 verificaciones, y la escolar otras 16, incluida la reparación del reto que apuntaba a una pregunta técnica. El banco corregido conserva los textos y el progreso previo; no obliga a repetir un cuento terminado tras publicar una nueva versión. Android pasó 60 pruebas, ensamblado y lint sin errores (11 advertencias).
+
+El reporte del usuario sobre preguntas ajenas al texto permitió identificar ítems técnicos en el diagnóstico. Se publicaron versiones corregidas con 55 preguntas vinculadas a los cuatro textos y se reasignaron las preguntas pendientes sin modificar respuestas ya enviadas. La posición correcta de las opciones se distribuye entre las alternativas. El estado anterior de 7/15 era un checkpoint histórico y ya no describe el avance informado por el usuario.
+
+## Administración y entrega
+
+El panel /api/v1/biblioteca/admin permite a editores con MFA crear misiones por mundo y asociar cuentos publicados. La validación exige habilidades compatibles. Los endpoints de catálogo, creación y vínculo conservan validación, autorización y vínculo idempotente.
+
+APK local vigente: ../../ENTREGA_EXPO_20261110/LectoAventura-expo.apk. SHA-256: 680b67cd1ddbbaf2438cfa0c5df48e3ea3a49d21674f783c13002411219f8544.
+
+La API de exposición apunta exclusivamente a la copia bd_lectura_mod3_test_20261024 del puerto 3314. El contenido de demostración y las insignias no tienen validación pedagógica externa. Para la exposición queda pendiente comprobar visualmente mapa, pasaporte y recompensa del reto diario en este APK; la revisión para uso real con estudiantes es otra aceptación.
