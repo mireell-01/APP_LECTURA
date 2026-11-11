@@ -1,5 +1,7 @@
 package com.lectoaventura.presentation.features.inicio.screens
 
+import com.lectoaventura.presentation.components.BotonEscuchar
+import com.lectoaventura.presentation.components.rememberLectorVoz
 import com.lectoaventura.presentation.components.OpcionRespuesta
 import com.lectoaventura.presentation.components.esFixtureTecnico
 import com.lectoaventura.presentation.components.BuhoAnimado
@@ -144,7 +146,7 @@ fun InicioScreen(
                         CabeceraMagica("Reto del día", "Una pregunta rápida para ganar +15 puntos.", R.drawable.ilu_medalla, onVolver = { verReto = false })
                         Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             if (perfilEstudiante == null) TarjetaAviso("Reto del día", "Inicia sesión para jugar el reto.")
-                            else RetoPanel(reto, onActualizarReto, onResponderReto)
+                            else RetoPanel(reto, biblioteca.cuentos.firstOrNull { it.titulo == reto.reto?.titulo }?.portada, onActualizarReto, onResponderReto) { verReto = false }
                         }
                     }
                     tab == 0 -> {
@@ -187,6 +189,19 @@ fun InicioScreen(
                     tab == 1 -> {
                         CabeceraMagica("Mis mundos", "Lee los cuentos de cada mundo para abrir el siguiente.", R.drawable.ilu_libro)
                         Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            // Al terminar los cinco mundos el niño no se queda sin nada que hacer.
+                            val todosCompletados = mapaAventura?.mundos?.let { lista -> lista.isNotEmpty() && lista.all { it.estado == "COMPLETADO" } } == true
+                            if (todosCompletados) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                                .background(Brush.verticalGradient(listOf(Color(0xFFFFF1C9), Color(0xFFFFFBF0))))
+                                .border(2.dp, Color(0xFFFFD447), RoundedCornerShape(24.dp)).padding(18.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("🏆", fontSize = 52.sp)
+                                Text("¡Completaste los 5 mundos!", color = Ink, fontWeight = FontWeight.Black, fontSize = 22.sp, textAlign = TextAlign.Center)
+                                Text("Eres un gran lector. Puedes releer tus cuentos favoritos para ganar más estrellas, jugar el reto del día y esperar los cuentos nuevos que publique tu docente.",
+                                    color = Ink, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
+                                BotonPildora("📚 Releer mis cuentos") { verBiblioteca = true }
+                                BotonPildora("🎯 Jugar el reto del día") { tab = 0; verReto = true }
+                            }
                             MapaMundos(aventura, mapaAventura, cargandoAventura, errorAventura, onReintentarAventura) { mundoAbiertoId = it }
                             BotonPildora("📚 Ver todos los cuentos") { verBiblioteca = true }
                         }
@@ -362,66 +377,84 @@ private fun PasaporteResumen(pasaporte: PasaporteLector, error: String?, cargand
 }
 
 @Composable
-private fun RetoPanel(estado: EstadoReto, actualizar: () -> Unit, responder: (List<String>) -> Unit) {
+private fun RetoPanel(estado: EstadoReto, portada: String?, actualizar: () -> Unit, responder: (List<String>) -> Unit, onTerminar: () -> Unit) {
     val reto = estado.reto
     val error = estado.error
     var seleccion by remember(reto?.id, reto?.itemId) { mutableStateOf(emptySet<String>()) }
+    var leerTodo by remember(reto?.id) { mutableStateOf(false) }
+    val voz = rememberLectorVoz()
     when {
-        estado.cargando && reto == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        estado.cargando && reto == null -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Violet) }
         error != null && reto == null -> InfoCard("No pudimos abrir el reto", error) {
             TextButton(onClick = actualizar) { Text("Volver a intentar") }
         }
         reto == null -> InfoCard("Reto del día", "Abre una actividad breve para practicar tu habilidad más débil.") {
             TextButton(onClick = actualizar) { Text("Cargar reto") }
         }
-        else -> Column(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFFFFF1C9), Color(0xFFFFFBF0))))
-            .border(2.dp, Color(0xFFFFD447), RoundedCornerShape(24.dp)).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("🎯 Reto del día · +15 puntos", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Ink)
-            Text("📚 De «${tituloVisible(reto.titulo)}»", fontSize = 14.sp, color = Muted)
-            Text(reto.enunciado, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink, lineHeight = 24.sp)
-            if (reto.contexto.isNotEmpty()) {
-                var verTexto by remember(reto.id) { mutableStateOf(false) }
-                TextButton(onClick = { verTexto = !verTexto }) {
-                    Text(if (verTexto) "Ocultar el fragmento" else "📖 Leer el fragmento", fontWeight = FontWeight.Bold)
+        else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            val completado = reto.estado == "COMPLETADO" || estado.resultado?.completado == true
+            // 1. Qué se practica hoy y cuánto vale.
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xFF7A4DFF), Color(0xFF4B22D6)))).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("🎯", fontSize = 40.sp)
+                Column(Modifier.weight(1f)) {
+                    Text("Hoy practicas: ${nombreHabilidadReto(reto.habilidad)}", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                    Text(if (completado) "¡Ya ganaste tus puntos de hoy!" else "Responde bien y gana +15 puntos", color = Color(0xFFE4DCFF), fontSize = 14.sp)
                 }
-                if (verTexto) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    reto.contexto.forEach { Text(it.texto, color = Ink, fontSize = 16.sp, lineHeight = 24.sp) }
+                Text(if (completado) "✅" else "+15⭐", color = Color(0xFFFFC93C), fontWeight = FontWeight.Black, fontSize = 18.sp)
+            }
+            // 2. El cuento: portada, una parte para leer y la opción de escucharla o leer todo.
+            Column(Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(Color.White)) {
+                if (!portada.isNullOrBlank()) RemoteLibraryImage(portada, "Portada: ${tituloVisible(reto.titulo)}",
+                    Modifier.fillMaxWidth().height(170.dp))
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("📖 ${tituloVisible(reto.titulo)}", color = Ink, fontWeight = FontWeight.Black, fontSize = 19.sp)
+                    val partes = if (leerTodo || reto.contexto.size <= 5) reto.contexto else reto.contexto.take(5)
+                    partes.forEach { Text(it.texto, color = Ink, fontSize = 17.sp, lineHeight = 26.sp) }
+                    if (reto.contexto.size > 5) TextButton(onClick = { leerTodo = !leerTodo }) {
+                        Text(if (leerTodo) "▲ Leer menos" else "▼ Seguir leyendo (${reto.contexto.size - 5} oraciones más)", fontWeight = FontWeight.Bold, color = Violet)
+                    }
+                    BotonEscuchar(voz, reto.contexto.joinToString(" ") { it.texto }, "🔊 Escuchar esta parte")
                 }
             }
-            if (reto.instrucciones.isNotBlank()) Text(reto.instrucciones, color = Muted, fontSize = 13.sp)
-            if (reto.estado == "COMPLETADO") {
-                Text("¡Reto completado! Tus puntos ya están guardados.", color = Color(0xFF07844B), fontWeight = FontWeight.Bold)
-            } else {
-                reto.opciones.forEach { opcion ->
-                    OpcionRespuesta(
-                        texto = opcion.texto,
-                        seleccionada = opcion.id in seleccion,
-                        multiple = reto.multiple,
-                        enabled = !estado.enviando && !estado.cargando,
-                        onSeleccionar = {
-                            seleccion = if (reto.multiple) {
-                                if (opcion.id in seleccion) seleccion - opcion.id else seleccion + opcion.id
-                            } else setOf(opcion.id)
-                        },
-                    )
+            // 3. La pregunta con opciones grandes.
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFFFFF1C9), Color(0xFFFFFBF0))))
+                .border(2.dp, Color(0xFFFFD447), RoundedCornerShape(24.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("❓ ${reto.enunciado}", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Ink, lineHeight = 25.sp)
+                if (reto.instrucciones.isNotBlank() && !completado) Text(reto.instrucciones, color = Muted, fontSize = 14.sp)
+                if (!completado) {
+                    reto.opciones.forEach { opcion ->
+                        OpcionRespuesta(
+                            texto = opcion.texto,
+                            seleccionada = opcion.id in seleccion,
+                            multiple = reto.multiple,
+                            enabled = !estado.enviando && !estado.cargando,
+                            onSeleccionar = {
+                                seleccion = if (reto.multiple) {
+                                    if (opcion.id in seleccion) seleccion - opcion.id else seleccion + opcion.id
+                                } else setOf(opcion.id)
+                            },
+                        )
+                    }
+                    error?.let { Text(it, color = Muted, fontSize = 13.sp) }
+                    Button(
+                        onClick = { responder(seleccion.toList()) },
+                        enabled = seleccion.isNotEmpty() && !estado.enviando,
+                        shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                    ) { Text(if (estado.enviando) "Revisando…" else "Comprobar respuesta ✨", fontWeight = FontWeight.Black, fontSize = 17.sp) }
                 }
-                error?.let { Text(it, color = Muted, fontSize = 12.sp) }
-                Button(
-                    onClick = { responder(seleccion.toList()) },
-                    enabled = seleccion.isNotEmpty() && !estado.enviando,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (estado.enviando) "Revisando…" else "Enviar respuesta") }
             }
+            // 4. Resultado: el búho celebra o anima a volver al texto.
             estado.resultado?.let { resultado ->
                 val retroalimentacion = resultado.retroalimentacion?.takeIf { it.isNotBlank() }
                 val mensaje = if (resultado.correcta) {
-                    "¡Correcto! Ganaste ${resultado.puntosOtorgados} puntos." +
-                        (retroalimentacion?.let { " $it" } ?: "")
+                    "¡Correcto! Ganaste ${resultado.puntosOtorgados} puntos." + (retroalimentacion?.let { " $it" } ?: "")
                 } else {
-                    "Todavía no. ${retroalimentacion ?: "Vuelve al texto e inténtalo otra vez."}"
+                    "¡Casi! ${retroalimentacion ?: "Vuelve a leer la parte del cuento e inténtalo otra vez."}"
                 }
                 SonidoAlMostrar(if (resultado.correcta) R.raw.sonido_correcto else R.raw.sonido_intento, resultado)
                 Box(Modifier.fillMaxWidth().entradaConRebote(resultado)) {
@@ -429,20 +462,33 @@ private fun RetoPanel(estado: EstadoReto, actualizar: () -> Unit, responder: (Li
                         .background(if (resultado.correcta) Color(0xFFDFF8E8) else Color(0xFFFFE1E8)).padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         BuhoAnimado(resultado.correcta, Modifier.size(58.dp))
-                        Text(
-                            mensaje,
-                            modifier = Modifier.weight(1f),
+                        Text(mensaje, modifier = Modifier.weight(1f),
                             color = if (resultado.correcta) Color(0xFF07844B) else Color(0xFFAA2942),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            lineHeight = 23.sp,
-                        )
+                            fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 23.sp)
                     }
                     if (resultado.correcta) Confeti(resultado, Modifier.matchParentSize())
                 }
             }
+            if (completado) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFFDFF8E8)).padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("🏆", fontSize = 48.sp)
+                    Text("¡Reto del día completado!", color = Color(0xFF07844B), fontWeight = FontWeight.Black, fontSize = 20.sp)
+                    Text("Tus puntos ya están guardados. Mañana te espera un reto nuevo.", color = Ink, fontSize = 15.sp, textAlign = TextAlign.Center)
+                    BotonPildora("🏠 Volver al inicio", onClick = onTerminar)
+                }
+            }
         }
     }
+}
+
+private fun nombreHabilidadReto(codigo: String): String = when (codigo) {
+    "LIT" -> "encontrar información"
+    "INF" -> "deducir lo que no se dice"
+    "VOC" -> "entender palabras"
+    "CRI" -> "dar tu opinión"
+    "ARG" -> "explicar por qué"
+    else -> "comprensión lectora"
 }
 
 private fun String.etiquetaMundo(): String = when (this) {

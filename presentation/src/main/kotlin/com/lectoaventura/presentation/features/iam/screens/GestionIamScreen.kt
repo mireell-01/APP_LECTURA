@@ -213,7 +213,14 @@ fun FormularioIamScreen(formulario: FormularioIam, rol: RolAdulto, estado: Estad
 
 @Composable
 fun PanelIamScreen(sesion: SesionAdulto, estado: EstadoGestionIam, onEnviar: (SolicitudIam) -> Unit,
-    onLimpiar: () -> Unit, panelAsistente: @Composable () -> Unit = {}, onSalir: () -> Unit) {
+    onLimpiar: () -> Unit, panelAsistente: @Composable () -> Unit = {}, onLeerEnCasa: () -> Unit = {}, onSalir: () -> Unit) {
+    // Vincular el celular y pasar directo a la elección de avatar del niño.
+    var vinculando by remember { mutableStateOf(false) }
+    var crearTrasAutorizar by remember { mutableStateOf(false) }
+    var vinculado by remember(sesion.usuarioId) { mutableStateOf(false) }
+    LaunchedEffect(estado.cargando, estado.completadas, estado.error) {
+        if (vinculando && !estado.cargando) { vinculado = !estado.error; vinculando = false }
+    }
     var formulario by remember { mutableStateOf<FormularioIam?>(null) }
     var perfil by remember { mutableStateOf<PerfilGestionIam?>(null) }
     var rol by remember(sesion.usuarioId) { mutableStateOf(sesion.roles.first()) }
@@ -237,6 +244,11 @@ fun PanelIamScreen(sesion: SesionAdulto, estado: EstadoGestionIam, onEnviar: (So
         return
     }
     fun abrir(form: FormularioIam) { onLimpiar(); formulario = form }
+    // Tras autorizar desde la bienvenida, se abre directamente el formulario del perfil.
+    val hayAutorizacion = estado.consentimientos.any { !it.revocado }
+    LaunchedEffect(hayAutorizacion, formulario) {
+        if (crearTrasAutorizar && hayAutorizacion && formulario == null) { crearTrasAutorizar = false; abrir(FormularioIam.PERFIL) }
+    }
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Mi cuenta", style = MaterialTheme.typography.headlineLarge)
@@ -245,20 +257,31 @@ fun PanelIamScreen(sesion: SesionAdulto, estado: EstadoGestionIam, onEnviar: (So
             if (sesion.roles.size > 1) sesion.roles.forEach { r -> FilterChip(selected = rol == r, onClick = { rol = r }, label = { Text(r.name.lowercase()) }) }
             MensajeIam(estado)
             if (rol == RolAdulto.FAMILIAR && estado.perfiles.isEmpty() && !estado.cargando) {
-                // Una cuenta familiar nueva aún no tiene niños: se explica el camino en tres pasos.
+                // Una familia nueva elige el camino según la edad: cuenta propia (mayores) o perfil con PIN (pequeños).
                 val autorizado = estado.consentimientos.any { !it.revocado }
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text("¡Te damos la bienvenida! 👋", style = MaterialTheme.typography.titleLarge)
-                        Text("Para acompañar a tu hijo o hija en la lectura, sigue estos pasos:")
-                        Text((if (autorizado) "✅" else "1️⃣") + " Da tu autorización como adulto responsable.", style = MaterialTheme.typography.titleSmall)
-                        if (!autorizado) Button(onClick = { abrir(FormularioIam.CONSENTIMIENTO) }, enabled = !estado.cargando,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Dar autorización") }
-                        Text("2️⃣ Crea su perfil de lectura: un alias, su edad, un avatar y un PIN.", style = MaterialTheme.typography.titleSmall)
-                        if (autorizado) Button(onClick = { abrir(FormularioIam.PERFIL) }, enabled = !estado.cargando,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Crear su perfil") }
-                        TextButton(onClick = { abrir(FormularioIam.VINCULAR_CUENTA) }, enabled = !estado.cargando) { Text("¿Ya tiene su propia cuenta? Vincúlala aquí") }
-                        Text("3️⃣ Vincula este celular. Tu hijo o hija entra con «🏠 Leer en casa con mi PIN», y aquí verás sus cuentos terminados, su tiempo de lectura y sus habilidades.", style = MaterialTheme.typography.titleSmall)
+                        Text("Tú no lees en su lugar: acompañas. Elige cómo lee tu hijo o hija:")
+                        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("🧒 Ya tiene su cuenta · 8 a 12 años", style = MaterialTheme.typography.titleMedium)
+                                Text("Entra con su usuario y contraseña. Vincúlala para ver su avance; no cambiaremos su contraseña.")
+                                Button(onClick = { abrir(FormularioIam.VINCULAR_CUENTA) }, enabled = !estado.cargando,
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Vincular su cuenta") }
+                            }
+                        }
+                        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("🐣 Aún no usa contraseñas · 6 y 7 años", style = MaterialTheme.typography.titleMedium)
+                                Text("Le creas un perfil con su avatar y un PIN de 4 números. Lee en este celular con «🏠 Leer en casa con mi PIN».")
+                                OutlinedButton(onClick = { if (autorizado) abrir(FormularioIam.PERFIL) else { crearTrasAutorizar = true; abrir(FormularioIam.CONSENTIMIENTO) } },
+                                    enabled = !estado.cargando, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                                    Text(if (autorizado) "Crear su perfil con PIN" else "Autorizar y crear su perfil")
+                                }
+                            }
+                        }
+                        Text("Después verás aquí sus cuentos terminados, su tiempo de lectura, sus habilidades e ideas para ayudarle en casa.")
                     }
                 }
             }
@@ -309,11 +332,17 @@ fun PanelIamScreen(sesion: SesionAdulto, estado: EstadoGestionIam, onEnviar: (So
                 Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("📱 ¿Cómo entra a leer?", style = MaterialTheme.typography.titleMedium)
-                        Text("1. Toca «Vincular este celular».")
-                        Text("2. Cierra tu sesión.")
-                        Text("3. En la pantalla de inicio toca «🏠 Leer en casa con mi PIN», elige su avatar y escribe su PIN.")
-                        Button(onClick = { onEnviar(SolicitudIam.VincularDispositivo) }, enabled = !estado.cargando,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Vincular este celular") }
+                        Text("Si tiene usuario y contraseña, entra con ellos en «Estudiante». Si tiene perfil con PIN:")
+                        if (!vinculado) {
+                            Text("1. Toca «Vincular este celular» (una sola vez; dura 30 días).")
+                            Text("2. Toca «Que entre a leer ahora»: tu sesión se cierra y tu hijo o hija elige su avatar y escribe su PIN.")
+                            Button(onClick = { vinculando = true; onEnviar(SolicitudIam.VincularDispositivo) }, enabled = !estado.cargando,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("📱 Vincular este celular") }
+                        } else {
+                            Text("✅ Celular vinculado. Ya puede entrar con su avatar y su PIN.")
+                            Button(onClick = onLeerEnCasa, enabled = !estado.cargando,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("🏠 Que entre a leer ahora") }
+                        }
                     }
                 }
             }

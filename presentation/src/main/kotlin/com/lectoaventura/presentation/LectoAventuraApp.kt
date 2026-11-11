@@ -66,6 +66,7 @@ fun LectoAventuraApp(
     onGestionIam: (SolicitudIam) -> Unit = {},
     onLimpiarGestion: () -> Unit = {},
     onBuscarFamilia: () -> Unit = {},
+    onBuscarAula: (String) -> Unit = {},
     onAccederCuenta: (String, String, Int?) -> Unit = { _, _, _ -> },
     onRecuperarEstudiante: (String) -> Unit = {},
     aventura: AventuraEducativa = AventuraEducativa(),
@@ -102,7 +103,8 @@ fun LectoAventuraApp(
     onHistorialEstudiante: (String, String) -> Unit = { _, _ -> },
     onLimpiarTarjetasDocente: () -> Unit = {},
     onCrearAula: (InstitucionDocente?, ConsentimientoInstitucional?, String, Int, Int) -> Unit = { _, _, _, _, _ -> },
-    onMatricularAula: (String, String, Int, Int, String) -> Unit = { _, _, _, _, _ -> },
+    onMatricularAula: (String, String, Int, Int, String, String) -> Unit = { _, _, _, _, _, _ -> },
+    onArchivarAula: (String) -> Unit = {},
     onImportarCsvAula: (String, String) -> Unit = { _, _ -> },
     onValorarRespuesta: (String, Int, String, String) -> Unit = { _, _, _, _ -> },
     diagnostico: EstadoDiagnostico = EstadoDiagnostico(),
@@ -196,7 +198,8 @@ fun LectoAventuraApp(
         } else if (acceso == "FAMILIAR") {
             val sesionFamiliar = estadoAcceso.sesion
             when {
-                sesionFamiliar != null -> PanelIamScreen(sesionFamiliar, gestionIam, onGestionIam, onLimpiarGestion, panelAsistenteFamilia) {
+                sesionFamiliar != null -> PanelIamScreen(sesionFamiliar, gestionIam, onGestionIam, onLimpiarGestion, panelAsistenteFamilia,
+                    onLeerEnCasa = { onSalir(); onLimpiarEstudiante(); acceso = "CASA" }) {
                     acceso = null
                     onSalir()
                     onLimpiarEstudiante()
@@ -216,7 +219,7 @@ fun LectoAventuraApp(
                     onGestionIam(SolicitudIam.Consentir("INSTITUCIONAL", "menores-v1",
                         "Autorización institucional confirmada por la docente en LectoAventura", institucionId, true))
                 },
-                mensajeAutorizacion = gestionIam.mensaje) {
+                mensajeAutorizacion = gestionIam.mensaje, onArchivarAula = onArchivarAula) {
                 acceso = null; onSalir(); onLimpiarEstudiante()
             }
             estadoAcceso.sesion != null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -228,16 +231,30 @@ fun LectoAventuraApp(
             else -> AccesoScreen("DOCENTE", onVolver = { acceso = null; onLimpiarAcceso() },
                 estado = estadoAcceso, onEntrar = onEntrar, onFormulario = { formularioIam = it })
         }
+    } else if (acceso == "AULA") {
+        // Estudiantes matriculados por su docente: código de aula de la tarjeta, avatar y PIN.
+        AccesoEstudianteScreen(estudiante,
+            onVolver = {
+                when {
+                    estudiante.perfil != null -> onVolverEstudiante()
+                    estudiante.aula != null -> onLimpiarEstudiante()
+                    else -> { acceso = null; onLimpiarEstudiante() }
+                }
+            },
+            onBuscar = {}, onSeleccionar = onElegirPerfil, onEntrar = onEntrarEstudiante,
+            modoAula = true, onBuscarAula = onBuscarAula)
     } else if (acceso == "CASA") {
         // Perfiles creados por la familia: el niño elige su avatar y escribe su PIN en el celular vinculado.
         AccesoEstudianteScreen(estudiante,
             onVolver = { if (estudiante.perfil != null) onVolverEstudiante() else { acceso = null; onLimpiarEstudiante() } },
-            onBuscar = onBuscarFamilia, onSeleccionar = onElegirPerfil, onEntrar = onEntrarEstudiante)
+            onBuscar = onBuscarFamilia, onSeleccionar = onElegirPerfil, onEntrar = onEntrarEstudiante,
+            onVincular = { onLimpiarEstudiante(); formularioIam = null; acceso = "FAMILIAR" })
     } else {
         CuentaEstudianteScreen(estudiante, onAccederCuenta, onLimpiarEstudiante, onRecuperarEstudiante,
             onConfigurarAdulto = { formularioIam = null; acceso = "FAMILIAR" },
             onAccesoDocente = { formularioIam = null; acceso = "DOCENTE"; onLimpiarAcceso() },
-            onLeerEnCasa = { onLimpiarEstudiante(); acceso = "CASA" })
+            onLeerEnCasa = { onLimpiarEstudiante(); acceso = "CASA" },
+            onEntrarAula = { onLimpiarEstudiante(); acceso = "AULA" })
         }
         if (avisoModulo) AlertDialog(onDismissRequest = { avisoModulo = false },
             title = { Text("¡Ya estás dentro!") },
