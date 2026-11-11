@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lectoaventura.domain.features.progreso.AVATARES_ESTUDIANTE
+import com.lectoaventura.domain.features.progreso.LigaAula
 import com.lectoaventura.domain.features.progreso.PasaporteLector
 import com.lectoaventura.presentation.R
 import com.lectoaventura.presentation.components.flotando
@@ -282,12 +283,11 @@ internal fun TarjetaNivel(p: PasaporteLector) {
 internal fun CuadrosLogros(p: PasaporteLector) {
     val datos = listOf(
         Triple("🔥", "Racha actual", "${p.diasRacha} ${if (p.diasRacha == 1) "día" else "días"}") to listOf(Color(0xFFFF8A3D), Color(0xFFFFB86B)),
-        Triple("🏆", "Mejor racha", "${p.mejorRacha} ${if (p.mejorRacha == 1) "día" else "días"}") to listOf(Color(0xFFF2B705), Color(0xFFFFD95A)),
         Triple("🗺️", "Mundos completados", "${p.mundosCompletados.size} de 5") to listOf(Color(0xFF12A36B), Color(0xFF55D6A0)),
         Triple("🏅", "Insignias", "${p.insignias.size}") to listOf(Color(0xFFE5486B), Color(0xFFFF8FA8)),
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        datos.chunked(2).forEach { fila ->
+        listOf(datos.take(1), datos.drop(1)).forEach { fila ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 fila.forEach { (dato, colores) ->
                     val (emoji, titulo, valor) = dato
@@ -353,6 +353,48 @@ internal fun TarjetaAviso(titulo: String, texto: String, contenido: @Composable 
             Text(titulo, color = Tinta, fontSize = 20.sp, fontWeight = FontWeight.Black)
             Text(texto, color = Suave, fontSize = 14.sp)
             contenido()
+        }
+    }
+}
+
+/**
+ * Liga semanal del aula, como en las apps de idiomas: los compañeros en orden según los puntos de la semana,
+ * con alias y avatar. El niño se ve resaltado. Sin aula, se explica cómo aparecer en la liga.
+ */
+@Composable
+internal fun TablaLiga(liga: LigaAula) {
+    Column(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp))
+        .background(Color.White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("🏆 Liga de mi aula", color = Tinta, fontSize = 21.sp, fontWeight = FontWeight.Black)
+        if (!liga.enAula) {
+            Text("Cuando tu docente te matricule en un aula, aquí verás en qué puesto vas junto a tus compañeros.",
+                color = Suave, fontSize = 14.sp, lineHeight = 19.sp)
+            return@Column
+        }
+        Text("${liga.aula ?: "Mi aula"} · puntos de esta semana · empieza de nuevo cada lunes", color = Suave, fontSize = 13.sp)
+        val yo = liga.participantes.firstOrNull { it.soyYo }
+        if (yo != null) Text(if (yo.posicion == 1) "¡Vas en el primer puesto! 🎉" else "Vas en el puesto ${yo.posicion}. ¡Lee un cuento para subir!",
+            color = Morado, fontSize = 15.sp, fontWeight = FontWeight.Black)
+        liga.participantes.forEach { puesto ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                .background(if (puesto.soyYo) Color(0xFFF1EAFF) else Color(0xFFFAF8FF))
+                .border(if (puesto.soyYo) 2.dp else 0.dp, if (puesto.soyYo) Morado else Color.Transparent, RoundedCornerShape(18.dp))
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+                .semantics { contentDescription = "Puesto ${puesto.posicion}, ${if (puesto.soyYo) "tú" else puesto.alias}, ${puesto.puntos} puntos" },
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
+                    when (puesto.posicion) {
+                        1 -> Text("🥇", fontSize = 26.sp); 2 -> Text("🥈", fontSize = 26.sp); 3 -> Text("🥉", fontSize = 26.sp)
+                        else -> Text("${puesto.posicion}", color = Suave, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                    }
+                }
+                Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White).border(2.dp, Borde, CircleShape),
+                    contentAlignment = Alignment.Center) { Text(avatarEstudiante(puesto.avatarCodigo), fontSize = 22.sp) }
+                Text(if (puesto.soyYo) "Tú · ${puesto.alias}" else puesto.alias, color = Tinta, fontSize = 16.sp,
+                    fontWeight = if (puesto.soyYo) FontWeight.Black else FontWeight.Bold, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text("⭐ ${puesto.puntos}", color = Tinta, fontSize = 16.sp, fontWeight = FontWeight.Black)
+            }
         }
     }
 }

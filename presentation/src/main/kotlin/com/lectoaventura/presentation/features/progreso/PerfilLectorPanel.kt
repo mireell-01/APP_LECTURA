@@ -42,10 +42,6 @@ fun PerfilLectorPanel(estado: EstadoProgreso, onActualizar: () -> Unit, onLeer: 
     if (estado.cargando) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Morado)
     estado.error?.let { Text(it, color = MaterialTheme.colorScheme.error); TextButton(onClick = onActualizar) { Text("Volver a intentar") } }
     val perfil = estado.perfil ?: return
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Cifra("📚", "${perfil.lecturasCompletadas}", "cuentos terminados", Color(0xFF7C4DFF), Color(0xFFB388FF), Modifier.weight(1f))
-        Cifra("✅", "${perfil.actividadesValoradas}", "actividades valoradas", Color(0xFF00A86B), Color(0xFF5FD8A4), Modifier.weight(1f))
-    }
     if (perfil.pendientesRevision > 0)
         Text("📝 ${perfil.pendientesRevision} ideas esperan la revisión de tu docente.", color = Tinta, fontSize = 14.sp)
     Text("Con cinco actividades de una habilidad descubrimos tu nivel. ¡Sigue leyendo!", color = Tinta.copy(alpha = .75f), fontSize = 14.sp)
@@ -75,6 +71,7 @@ fun PerfilLectorPanel(estado: EstadoProgreso, onActualizar: () -> Unit, onLeer: 
         }
     }
     Text("✨ Te recomendamos leer", fontSize = 21.sp, fontWeight = FontWeight.Black, color = Tinta, modifier = Modifier.semantics { heading() })
+    Text("Cuentos que ya puedes abrir, elegidos para practicar lo que más necesitas.", color = Tinta.copy(alpha = .75f), fontSize = 14.sp)
     if (perfil.recomendaciones.isEmpty()) Text("Explora tus mundos para encontrar tu próxima aventura.", color = Tinta)
     perfil.recomendaciones.forEach { recommendation ->
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
@@ -86,15 +83,5 @@ fun PerfilLectorPanel(estado: EstadoProgreso, onActualizar: () -> Unit, onLeer: 
                 colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFD447), contentColor = Tinta),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)) { Text("¡Leer ahora! ›", fontWeight = FontWeight.Black) }
         }
-    }
-}
-
-@Composable
-private fun Cifra(emoji: String, valor: String, texto: String, c1: Color, c2: Color, modifier: Modifier) {
-    Column(modifier.shadow(4.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
-        .background(Brush.linearGradient(listOf(c1, c2))).padding(14.dp)) {
-        Text(emoji, fontSize = 26.sp)
-        Text(valor, fontSize = 30.sp, fontWeight = FontWeight.Black, color = Color.White)
-        Text(texto, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
     }
 }

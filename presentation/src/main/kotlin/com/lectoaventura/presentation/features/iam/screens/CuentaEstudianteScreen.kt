@@ -89,7 +89,6 @@ fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String,
                 verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 if (!registro && !recuperar) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     BotonRol("🧒", "Estudiante", true, Modifier.weight(1f)) {}
-                    BotonRol("👪", "Familia", false, Modifier.weight(1f), enabled = !estado.cargando, onClick = onConfigurarAdulto)
                     BotonRol("🍎", "Docente", false, Modifier.weight(1f), enabled = !estado.cargando, onClick = onAccesoDocente)
                 }
                 Surface(shape = RoundedCornerShape(26.dp), color = Color.White, border = BorderStroke(2.dp, Color(0xFFE2D6FF)), modifier = Modifier.fillMaxWidth()) {
@@ -144,10 +143,6 @@ fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String,
                 if (!recuperar) OutlinedButton(onClick = ::cambiarFormulario, enabled = !estado.cargando, shape = RoundedCornerShape(18.dp),
                     border = BorderStroke(2.dp, Violet), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                     Text(if (registro) "Ya tengo cuenta · Entrar" else "✨ Soy nuevo · Crear mi cuenta", color = Violet, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                }
-                if (!registro && !recuperar) OutlinedButton(onClick = onLeerEnCasa, enabled = !estado.cargando, shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(2.dp, Violet), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Text("🏠 Leer en casa con mi PIN", color = Violet, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
                 if (!registro && !recuperar) OutlinedButton(onClick = onEntrarAula, enabled = !estado.cargando, shape = RoundedCornerShape(18.dp),
                     border = BorderStroke(2.dp, Violet), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {

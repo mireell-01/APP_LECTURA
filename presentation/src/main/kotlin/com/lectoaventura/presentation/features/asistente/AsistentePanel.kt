@@ -26,7 +26,7 @@ fun AsistentePanel(estado: EstadoAsistente, onAbrir: () -> Unit, onOcultar: () -
     if (!estado.disponible) {
         // Sin activación de un adulto el asistente no aparece; se explica para que el niño sepa que existe.
         if (estado.sesionId != null && !estado.cargando && estado.error == null)
-            Text("🦉 Tu asistente de lectura aparece cuando tu familia o tu docente lo activan.", color = Muted, fontSize = 13.sp)
+            Text("🦉 Tu asistente de lectura aparece cuando tu docente lo activa.", color = Muted, fontSize = 13.sp)
         return
     }
     if (!estado.abierto) {

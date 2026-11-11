@@ -241,6 +241,6 @@ class AccesoViewModel(private val repository: AccesoAdultoRepository, gestionRep
         ErrorAcceso.DEMASIADOS_INTENTOS -> "Has hecho varios intentos. Espera antes de volver a entrar."
         ErrorAcceso.SIN_CONEXION -> "No pudimos conectar. Vuelve a intentarlo."
         ErrorAcceso.RESPUESTA_INVALIDA -> "No pudimos completar el acceso. Vuelve a intentarlo."
-        ErrorAcceso.ROL_NO_COMPATIBLE -> "Esta cuenta no tiene acceso como docente o familiar."
+        ErrorAcceso.ROL_NO_COMPATIBLE -> "Esta cuenta no tiene acceso como docente."
     }
 }

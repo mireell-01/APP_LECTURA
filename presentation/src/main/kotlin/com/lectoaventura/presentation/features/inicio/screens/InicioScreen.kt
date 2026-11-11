@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.lectoaventura.domain.features.progreso.EstadoProgreso
 import com.lectoaventura.domain.features.progreso.EstadoPasaporte
 import com.lectoaventura.domain.features.progreso.EstadoReto
+import com.lectoaventura.domain.features.progreso.LigaAula
 import com.lectoaventura.domain.features.progreso.PasaporteLector
 import com.lectoaventura.domain.features.progreso.RetoDelDia
 import com.lectoaventura.presentation.features.progreso.PerfilLectorPanel
@@ -210,7 +211,7 @@ fun InicioScreen(
                         Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             if (perfilEstudiante == null) TarjetaAviso("Tu progreso", "Inicia sesión para guardar tu avance.")
                             else {
-                                PasaportePanel(pasaporte, onActualizarPasaporte)
+                                PasaportePanel(pasaporte, perfilEstudiante?.avatarCodigo, onActualizarPasaporte)
                                 PerfilLectorPanel(progreso, onActualizarProgreso, onAbrirCuento)
                                 ArteImagen(R.drawable.ilu_trofeo, Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(26.dp)))
                             }
@@ -227,13 +228,11 @@ fun InicioScreen(
                                 listOf(
                                     Triple("ESTUDIANTE", "Soy estudiante", "Descubre historias y reúne tus logros."),
                                     Triple("DOCENTE", "Soy docente", "Acompaña a tu aula en cada lectura."),
-                                    Triple("FAMILIA", "Soy familiar", "Comparte la magia de leer en casa."),
                                 ).forEachIndexed { index, (tipo, title, description) ->
                                     TarjetaMenu(title, description, { onSeleccionar(tipo) }) {
                                         ArteImagen(listOf(R.drawable.ilu_nav_perfil, R.drawable.ilu_nav_libro, R.drawable.ilu_nav_casa)[index], Modifier.size(56.dp))
                                     }
                                 }
-                                Text("Los perfiles de niños se crean con un adulto responsable.", fontSize = 12.sp, color = Muted)
                                 mensajeAcceso?.let { Text(it) }
                                 if (estadoServicio.isNotEmpty()) {
                                     Text(estadoServicio, fontSize = 12.sp, color = Muted)
@@ -371,7 +370,7 @@ private fun MundoDetalle(
 }
 
 @Composable
-private fun PasaportePanel(estado: EstadoPasaporte, actualizar: () -> Unit) {
+private fun PasaportePanel(estado: EstadoPasaporte, avatarCodigo: String?, actualizar: () -> Unit) {
     val pasaporte = estado.pasaporte
     val error = estado.error
     when {
@@ -382,14 +381,15 @@ private fun PasaportePanel(estado: EstadoPasaporte, actualizar: () -> Unit) {
         pasaporte == null -> InfoCard("Tu pasaporte te espera", "Completa una lectura para registrar tus primeros puntos.") {
             TextButton(onClick = actualizar) { Text("Actualizar") }
         }
-        else -> PasaporteResumen(pasaporte, error, estado.cargando)
+        else -> PasaporteResumen(pasaporte, estado.liga, error, estado.cargando)
     }
 }
 
 @Composable
-private fun PasaporteResumen(pasaporte: PasaporteLector, error: String?, cargando: Boolean) {
+private fun PasaporteResumen(pasaporte: PasaporteLector, liga: LigaAula?, error: String?, cargando: Boolean) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TarjetaNivel(pasaporte)
+        liga?.let { TablaLiga(it) }
         CuadrosLogros(pasaporte)
         pasaporte.insignias.forEach { Text("🏅 ${it.nombre}: ${it.descripcion}", color = Ink, fontSize = 14.sp) }
         error?.let { Text(it, color = Muted, fontSize = 12.sp) }

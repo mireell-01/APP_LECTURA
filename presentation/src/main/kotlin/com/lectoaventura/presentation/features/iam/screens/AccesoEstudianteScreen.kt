@@ -113,7 +113,7 @@ fun AccesoEstudianteScreen(estado: EstadoEstudiante, onVolver: () -> Unit,
                         keyboardActions = KeyboardActions(onDone = { enviarPin() }))
                     Button(onClick = { enviarPin() }, enabled = !estado.cargando && pin.length == 4,
                         modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) { Text("Entrar a mi aventura") }
-                    Text("¿Olvidaste tu PIN? Pide a tu familiar que lo restablezca.", fontSize = 13.sp,
+                    Text("¿Olvidaste tu PIN? Pide a tu docente que lo restablezca.", fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (estado.cargando) Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
