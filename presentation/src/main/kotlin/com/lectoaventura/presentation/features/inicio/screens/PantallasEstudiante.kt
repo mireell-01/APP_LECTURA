@@ -12,6 +12,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lectoaventura.domain.features.progreso.AVATARES_ESTUDIANTE
 import com.lectoaventura.domain.features.progreso.LigaAula
+import com.lectoaventura.domain.features.progreso.MiAula
 import com.lectoaventura.domain.features.progreso.PasaporteLector
 import com.lectoaventura.presentation.R
 import com.lectoaventura.presentation.components.flotando
@@ -396,5 +399,34 @@ internal fun TablaLiga(liga: LigaAula) {
                 Text("⭐ ${puesto.puntos}", color = Tinta, fontSize = 16.sp, fontWeight = FontWeight.Black)
             }
         }
+    }
+}
+
+/**
+ * «Mi aula» en el perfil del niño: muestra su aula, o le deja escribir el código que le dio su docente
+ * para pedir unirse con su misma cuenta (la docente acepta o rechaza).
+ */
+@Composable
+internal fun TarjetaMiAula(miAula: MiAula?, enviando: Boolean, mensaje: String?, onUnirme: (String) -> Unit) {
+    var codigo by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    Column(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp))
+        .background(Color.White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("🏫 Mi aula", color = Tinta, fontSize = 21.sp, fontWeight = FontWeight.Black)
+        when (miAula?.estado) {
+            "EN_AULA" -> Text("✅ Estás en el aula «${miAula.aula.orEmpty()}». Tu docente ve tu avance y puede asignarte cuentos.",
+                color = Verde, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp)
+            "PENDIENTE" -> Text("⏳ Pediste unirte a «${miAula.aula.orEmpty()}». Tu docente debe aceptarte.",
+                color = Morado, fontSize = 15.sp, fontWeight = FontWeight.Bold, lineHeight = 20.sp)
+            else -> {
+                if (miAula?.estado == "RECHAZADA") Text("Tu docente no aceptó la solicitud a «${miAula.aula.orEmpty()}». Revisa el código con ella.",
+                    color = Suave, fontSize = 14.sp)
+                Text("Escribe el código que te dio tu docente para unirte a tu aula con esta misma cuenta.", color = Suave, fontSize = 14.sp, lineHeight = 19.sp)
+                OutlinedTextField(value = codigo, onValueChange = { v -> codigo = v.uppercase().filter { it in "ABCDEFGHJKMNPQRSTUVWXYZ23456789" }.take(6) },
+                    label = { Text("Código del aula (6 letras y números)") }, singleLine = true, enabled = !enviando,
+                    shape = RoundedCornerShape(18.dp), modifier = Modifier.fillMaxWidth())
+                BotonPildora(if (enviando) "Enviando…" else "🏫 Unirme a mi aula", enabled = !enviando && codigo.length == 6) { onUnirme(codigo) }
+            }
+        }
+        mensaje?.let { Text(it, color = if (it.startsWith("¡Listo")) Verde else MaterialTheme.colorScheme.error, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
     }
 }

@@ -15,6 +15,48 @@ class HttpPasaporteRepository(private val baseUrl: String, private val acceso: H
 
     override fun liga(): LigaAula? = synchronized(acceso) { runCatching { pedirLiga(true) }.getOrNull() }
 
+    override fun miAula(): MiAula? = synchronized(acceso) {
+        runCatching { pedirJson("GET", "/yo/aula", null, true) }.getOrNull()
+            ?.takeIf { it.first in 200..299 }?.second?.let(::aMiAula)
+    }
+
+    override fun unirmeAula(codigo: String): MiAula = synchronized(acceso) {
+        val (estado, cuerpo) = try { pedirJson("POST", "/yo/aula/solicitud", JSONObject().put("codigoAula", codigo.trim().uppercase()), true) }
+            catch (_: IOException) { throw FalloPasaporte("No pudimos conectar. Vuelve a intentarlo.") }
+        if (estado in 200..299 && cuerpo != null) return aMiAula(cuerpo)
+        throw FalloPasaporte(when (estado) {
+            400 -> "El código tiene 6 letras y números. Revísalo con tu docente."
+            404 -> "No encontramos un aula con ese código. Revísalo con tu docente."
+            409 -> cuerpo?.optString("detail")?.takeIf { it.isNotBlank() } ?: "Ya estás en un aula."
+            401, 403 -> "Vuelve a iniciar sesión."
+            else -> "No se pudo enviar la solicitud. Vuelve a intentarlo."
+        })
+    }
+
+    private fun aMiAula(json: JSONObject) = MiAula(json.getString("estado"), json.optString("aula").takeIf { !json.isNull("aula") && it.isNotBlank() })
+
+    /** Pide una ruta del estudiante y devuelve el estado HTTP y el cuerpo (si es JSON). */
+    private fun pedirJson(metodo: String, ruta: String, cuerpo: JSONObject?, canRefresh: Boolean): Pair<Int, JSONObject?> {
+        var token = acceso.tokenParaLectura()
+        if (token == null && canRefresh && acceso.renovar() is ResultadoEstudiante.Correcto) token = acceso.tokenParaLectura()
+        if (token == null) return 401 to null
+        val connection = (URL(baseUrl.trimEnd('/') + ruta).openConnection() as HttpURLConnection).apply {
+            requestMethod = metodo; connectTimeout = 5000; readTimeout = 10000
+            instanceFollowRedirects = false; useCaches = false
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Authorization", "Bearer $token")
+            cuerpo?.let { doOutput = true; setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                outputStream.use { o -> o.write(it.toString().toByteArray(Charsets.UTF_8)) } }
+        }
+        try {
+            val estado = connection.responseCode
+            if (estado == 401 && canRefresh && acceso.renovar() is ResultadoEstudiante.Correcto) return pedirJson(metodo, ruta, cuerpo, false)
+            val flujo = if (estado in 200..299) connection.inputStream else connection.errorStream
+            val texto = flujo?.use { String(it.readLimitedTo(50_000), Charsets.UTF_8) }
+            return estado to texto?.let { runCatching { JSONObject(it) }.getOrNull() }
+        } finally { connection.disconnect() }
+    }
+
     private fun pedirLiga(canRefresh: Boolean): LigaAula? {
         var token = acceso.tokenParaLectura()
         if (token == null && canRefresh && acceso.renovar() is ResultadoEstudiante.Correcto) token = acceso.tokenParaLectura()

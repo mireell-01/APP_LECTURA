@@ -31,10 +31,28 @@ class PasaporteViewModel(private val repository: PasaporteRepository) : ViewMode
         executor.execute {
             val result = runCatching { repository.obtener() }
             val liga = repository.liga()
+            val miAula = repository.miAula()
             main.post {
                 if (!destroyed && current == generation) estado = result.fold(
-                    onSuccess = { EstadoPasaporte(it, liga = liga, estudianteId = studentId) },
+                    onSuccess = { EstadoPasaporte(it, liga = liga, miAula = miAula, estudianteId = studentId) },
                     onFailure = { estado.copy(cargando = false, error = (it as? FalloPasaporte)?.detalle ?: "No pudimos cargar tu pasaporte.") },
+                )
+            }
+        }
+    }
+
+    /** Envía la solicitud para unirse al aula con el código de la docente. */
+    fun unirmeAula(codigo: String) {
+        if (studentId == null || destroyed || estado.enviandoAula) return
+        val current = generation
+        estado = estado.copy(enviandoAula = true, mensajeAula = null)
+        executor.execute {
+            val result = runCatching { repository.unirmeAula(codigo) }
+            main.post {
+                if (!destroyed && current == generation) estado = result.fold(
+                    onSuccess = { estado.copy(miAula = it, enviandoAula = false,
+                        mensajeAula = "¡Listo! Tu docente debe aceptarte en «${it.aula.orEmpty()}».") },
+                    onFailure = { estado.copy(enviandoAula = false, mensajeAula = (it as? FalloPasaporte)?.detalle ?: "No se pudo enviar la solicitud.") },
                 )
             }
         }

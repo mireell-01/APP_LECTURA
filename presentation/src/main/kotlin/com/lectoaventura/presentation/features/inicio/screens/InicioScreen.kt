@@ -99,6 +99,7 @@ fun InicioScreen(
     onActualizarProgreso: () -> Unit = {},
     pasaporte: EstadoPasaporte = EstadoPasaporte(),
     onActualizarPasaporte: () -> Unit = {},
+    onUnirmeAula: (String) -> Unit = {},
     reto: EstadoReto = EstadoReto(),
     onActualizarReto: () -> Unit = {},
     onResponderReto: (List<String>) -> Unit = {},
@@ -223,6 +224,7 @@ fun InicioScreen(
                         Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             if (perfilEstudiante != null) {
                                 SelectorAvatar(perfilEstudiante.avatarCodigo, avatarGuardando, errorAvatar, onElegirAvatar)
+                                TarjetaMiAula(pasaporte.miAula, pasaporte.enviandoAula, pasaporte.mensajeAula, onUnirmeAula)
                                 TarjetaMenu("Mi progreso", "Mira tu nivel, tus rachas y tus cinco habilidades.", { tab = 2 }) { Text("📊", fontSize = 40.sp) }
                             } else {
                                 listOf(

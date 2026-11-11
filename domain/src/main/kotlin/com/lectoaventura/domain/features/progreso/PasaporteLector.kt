@@ -16,9 +16,14 @@ data class PasaporteLector(
 data class PuestoLiga(val posicion: Int, val alias: String, val avatarCodigo: String, val puntos: Int, val soyYo: Boolean)
 /** Liga semanal con los compañeros del aula; sin aula, «enAula» es falso y no hay participantes. */
 data class LigaAula(val enAula: Boolean, val aula: String?, val participantes: List<PuestoLiga>)
+/** Aula del niño: EN_AULA, PENDIENTE (esperando a la docente), RECHAZADA o SIN_AULA. */
+data class MiAula(val estado: String, val aula: String?)
 data class EstadoPasaporte(
     val pasaporte: PasaporteLector? = null,
     val liga: LigaAula? = null,
+    val miAula: MiAula? = null,
+    val enviandoAula: Boolean = false,
+    val mensajeAula: String? = null,
     val cargando: Boolean = false,
     val error: String? = null,
     val estudianteId: String? = null,
@@ -27,5 +32,9 @@ interface PasaporteRepository {
     fun obtener(): PasaporteLector
     /** Liga semanal del aula; null si no se pudo consultar. */
     fun liga(): LigaAula? = null
+    /** Aula actual o estado de la solicitud para unirse; null si no se pudo consultar. */
+    fun miAula(): MiAula? = null
+    /** Pide unirse al aula con el código de la docente; ella acepta o rechaza. */
+    fun unirmeAula(codigo: String): MiAula = throw FalloPasaporte("No se pudo enviar la solicitud.")
 }
 class FalloPasaporte(val detalle: String) : RuntimeException(detalle)

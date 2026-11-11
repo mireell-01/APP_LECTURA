@@ -16,7 +16,9 @@ data class InformeImportacionCsv(val creados:Int,val rechazadas:List<FilaRechaza
 data class ActividadDetalleDocente(val id:String,val enunciado:String,val habilidad:String,val correcta:Boolean?,val pistasUsadas:Int,val evidencias:List<String>)
 data class SesionDetalleDocente(val id:String,val titulo:String,val estado:String,val iniciadaEn:String,val finalizadaEn:String?,val cantidadRespuestas:Int,val tasaAciertoSinPista:Double?,val pistasUsadas:Int,val respuestas:List<ActividadDetalleDocente>)
 data class DetalleEstudianteDocente(val id:String,val alias:String,val sesiones:List<SesionDetalleDocente>)
-data class EstadoEscuela(val aulas:List<AulaDocente> = emptyList(),val instituciones:List<InstitucionDocente> = emptyList(),val consentimientos:List<ConsentimientoInstitucional> = emptyList(),val estudiantes:List<EstudianteAula> = emptyList(),val respuestas:List<RespuestaDocente> = emptyList(),val rubrica:List<RubricaDocente> = emptyList(),val asignaciones:List<AsignacionDocente> = emptyList(),val misionesAsignables:List<MisionAsignableDocente> = emptyList(),val detalleEstudiante:DetalleEstudianteDocente? = null,val tarjetasAcceso:List<TarjetaAccesoDocente> = emptyList(),val informeImportacion:InformeImportacionCsv? = null,val cargando:Boolean = false,val error:String? = null,val mensaje:String? = null,val asignando:Boolean = false)
+data class EstadoEscuela(val aulas:List<AulaDocente> = emptyList(),val instituciones:List<InstitucionDocente> = emptyList(),val consentimientos:List<ConsentimientoInstitucional> = emptyList(),val estudiantes:List<EstudianteAula> = emptyList(),val respuestas:List<RespuestaDocente> = emptyList(),val rubrica:List<RubricaDocente> = emptyList(),val asignaciones:List<AsignacionDocente> = emptyList(),val misionesAsignables:List<MisionAsignableDocente> = emptyList(),val detalleEstudiante:DetalleEstudianteDocente? = null,val tarjetasAcceso:List<TarjetaAccesoDocente> = emptyList(),val informeImportacion:InformeImportacionCsv? = null,val cargando:Boolean = false,val error:String? = null,val mensaje:String? = null,val asignando:Boolean = false,val solicitudes:List<SolicitudAula> = emptyList())
+/** Un niño con cuenta propia que pidió unirse al aula con su código. */
+data class SolicitudAula(val id:String,val alias:String,val avatarCodigo:String,val edad:Int?)
 data class NuevaAula(val id:String,val institucionId:String,val consentimientoId:String,val nombre:String,val grado:Int,val anioLectivo:Int)
 data class NuevoEstudianteAula(val id:String,val alias:String,val anioNacimiento:Int,val mesNacimiento:Int,val avatarCodigo:String,val pin:String)
 data class NuevaAsignacion(val id:String,val versionId:String?,val titulo:String,val fechaLimite:String,val estudianteIds:List<String>,val misionId:String? = null)
@@ -36,4 +38,8 @@ interface EscuelaRepository {
     fun borradorRetroalimentacion(respuestaId:String):String = ""
     /** Archiva un aula propia; queda de solo lectura. */
     fun archivar(aulaId:String) {}
+    /** Solicitudes pendientes para unirse al aula. */
+    fun solicitudes(aulaId:String):List<SolicitudAula> = emptyList()
+    /** Acepta (matricula con la misma cuenta) o rechaza una solicitud. */
+    fun decidirSolicitud(solicitudId:String,aceptar:Boolean) {}
 }
