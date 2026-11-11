@@ -13,6 +13,33 @@ import org.json.JSONObject
 class HttpPasaporteRepository(private val baseUrl: String, private val acceso: HttpAccesoEstudianteRepository) : PasaporteRepository {
     override fun obtener(): PasaporteLector = synchronized(acceso) { request(true) }
 
+    override fun liga(): LigaAula? = synchronized(acceso) { runCatching { pedirLiga(true) }.getOrNull() }
+
+    private fun pedirLiga(canRefresh: Boolean): LigaAula? {
+        var token = acceso.tokenParaLectura()
+        if (token == null && canRefresh && acceso.renovar() is ResultadoEstudiante.Correcto) token = acceso.tokenParaLectura()
+        if (token == null) return null
+        val connection = (URL(baseUrl.trimEnd('/') + "/yo/liga").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"; connectTimeout = 5000; readTimeout = 10000
+            instanceFollowRedirects = false; useCaches = false
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Authorization", "Bearer $token")
+        }
+        try {
+            val status = connection.responseCode
+            if (status == 401 && canRefresh && acceso.renovar() is ResultadoEstudiante.Correcto) return pedirLiga(false)
+            if (status !in 200..299) return null
+            val root = JSONObject(connection.inputStream.use { String(it.readLimitedTo(100_000), Charsets.UTF_8) })
+            val lista = root.getJSONArray("participantes"); require(lista.length() <= 45)
+            return LigaAula(root.getBoolean("enAula"), root.optString("aula").takeIf { root.has("aula") && !root.isNull("aula") },
+                (0 until lista.length()).map { i ->
+                    val item = lista.getJSONObject(i)
+                    PuestoLiga(item.getInt("posicion"), item.getString("alias"), item.getString("avatarCodigo"),
+                        item.getInt("puntos"), item.getBoolean("soyYo"))
+                })
+        } finally { connection.disconnect() }
+    }
+
     private fun request(canRefresh: Boolean): PasaporteLector {
         var token = acceso.tokenParaLectura()
         if (token == null && canRefresh) {

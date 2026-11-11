@@ -30,9 +30,10 @@ class PasaporteViewModel(private val repository: PasaporteRepository) : ViewMode
         estado = estado.copy(cargando = true, error = null)
         executor.execute {
             val result = runCatching { repository.obtener() }
+            val liga = repository.liga()
             main.post {
                 if (!destroyed && current == generation) estado = result.fold(
-                    onSuccess = { EstadoPasaporte(it, estudianteId = studentId) },
+                    onSuccess = { EstadoPasaporte(it, liga = liga, estudianteId = studentId) },
                     onFailure = { estado.copy(cargando = false, error = (it as? FalloPasaporte)?.detalle ?: "No pudimos cargar tu pasaporte.") },
                 )
             }
