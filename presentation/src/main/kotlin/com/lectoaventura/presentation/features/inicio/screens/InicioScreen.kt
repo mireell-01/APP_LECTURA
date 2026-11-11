@@ -110,7 +110,7 @@ fun InicioScreen(
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // Al abrir Progreso se piden los datos al servidor: el niño siempre ve sus puntos al día.
     LaunchedEffect(tab, perfilEstudiante?.id) {
-        if (tab == 2 && perfilEstudiante != null) { onActualizarPasaporte(); onActualizarProgreso() }
+        if ((tab == 0 || tab == 2) && perfilEstudiante != null) { onActualizarPasaporte(); onActualizarProgreso() }
     }
     var aviso by rememberSaveable { mutableStateOf<String?>(null) }
     var historiaAbiertaId by remember { mutableStateOf<String?>(null) }
@@ -150,24 +150,23 @@ fun InicioScreen(
                         }
                     }
                     tab == 0 -> {
-                        CabeceraSaludo(perfilEstudiante?.alias ?: "lector", perfilEstudiante?.avatarCodigo, onPerfil = { tab = 3 }, onReto = { verReto = true })
-                        Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        // Inicio como un camino de aventura: encabezado con racha y datos, escena con nodos y el reto del día.
+                        val datos = pasaporte.pasaporte
+                        CabeceraInicio(perfilEstudiante?.alias ?: "lector", perfilEstudiante?.avatarCodigo,
+                            diasRacha = datos?.diasRacha ?: 0,
+                            cuentosLeidos = datos?.lecturasCompletadas ?: progreso.perfil?.lecturasCompletadas ?: 0,
+                            puntos = datos?.puntos ?: 0, onPerfil = { tab = 3 }, onRacha = { tab = 2 })
+                        // El reto del día va primero, justo debajo del encabezado.
+                        Column(Modifier.fillMaxWidth().widthIn(max = 620.dp).padding(horizontal = 14.dp).offset(y = (-18).dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             if (diagnosticoPausado) TarjetaAviso("Tu reto quedó guardado", "Puedes continuar el diagnóstico cuando estés listo.") {
                                 MagicButton("Continuar diagnóstico  ➜", onClick = onReanudarDiagnostico)
                             }
-                            TarjetaMenu("Mis mundos", "Lee los cuentos y abre los 5 mundos.", { tab = 1 }) { ArteImagen(R.drawable.ilu_libro, Modifier.fillMaxSize().padding(4.dp)) }
-                            TarjetaMenu("Mi perfil", "Todos tenemos un lugar en esta aventura.", { tab = 3 }) {
-                                Text(avatarEstudiante(perfilEstudiante?.avatarCodigo ?: "BUHO"), fontSize = 40.sp)
-                            }
-                            val perfil = progreso.perfil
-                            TarjetaMenu("Mi progreso lector",
-                                if (perfil == null) "Mira tus cinco habilidades lectoras."
-                                else "${perfil.lecturasCompletadas} cuentos terminados\n${perfil.actividadesValoradas} actividades valoradas",
-                                { tab = 2 }) { Text("📊", fontSize = 40.sp) }
                             TarjetaRetoInicio(reto.reto?.titulo?.let(::tituloVisible), reto.reto?.estado == "COMPLETADO") { verReto = true }
-                            TarjetaMenu("Todos los cuentos", "Elige cualquier historia de la biblioteca.", { tab = 1; verBiblioteca = true }) {
-                                ArteImagen(R.drawable.ilu_mini_arbol)
-                            }
+                        }
+                        Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp), contentAlignment = Alignment.TopCenter) {
+                            RecorridoMundos(unidadesRecorrido(aventura, mapaAventura), cargando = cargandoAventura,
+                                onCuento = onAbrirCuento, onMundo = { tab = 1; mundoAbiertoId = it }, onPremios = { tab = 2 })
                         }
                     }
                     tab == 1 && verBiblioteca -> {
@@ -269,6 +268,28 @@ private val META_MUNDO = listOf(
     "Piensa y da tu opinión.",
     "Usa todo lo que aprendiste.",
 )
+
+/**
+ * Todos los mundos como unidades del recorrido, con sus cuentos leídos, el actual (el primero sin leer
+ * en el primer mundo abierto) y los pendientes; los mundos cerrados se muestran con candado.
+ */
+private fun unidadesRecorrido(aventura: AventuraEducativa, mapa: MapaAventura?): List<UnidadCamino> {
+    var actualAsignado = false
+    return aventura.mundos.sortedBy { it.orden }.map { mundo ->
+        val estado = mapa?.mundos?.firstOrNull { it.id == mundo.id }
+        val abierto = estado.abierto()
+        val paradas = mundo.misionesVisibles().flatMap { mision ->
+            val estadoMision = estado?.misiones?.firstOrNull { it.id == mision.id }
+            mision.lecturas.mapIndexed { posicion, lectura ->
+                val leido = estadoMision?.estado == "COMPLETADA" || posicion < (estadoMision?.lecturasCompletadas ?: 0)
+                val actual = abierto && !leido && !actualAsignado
+                if (actual) actualAsignado = true
+                ParadaCuento(tituloVisible(lectura.titulo), lectura.versionId, leido, actual)
+            }
+        }
+        UnidadCamino(mundo.id, mundo.orden, tituloVisible(mundo.nombre), abierto, paradas)
+    }
+}
 
 private fun MundoEducativo.misionesVisibles() = misiones.filterNot { esFixtureTecnico(it.titulo) }.sortedBy { it.orden }
 
