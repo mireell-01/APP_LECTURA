@@ -1,5 +1,7 @@
 package com.lectoaventura.presentation.features.iam.screens
 
+import com.lectoaventura.presentation.components.BotonVerClave
+import com.lectoaventura.presentation.components.transformacionClave
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,6 +29,7 @@ fun AccesoScreen(
     // Las credenciales solo viven en memoria; no se guardan en el estado restaurable.
     var correo by remember { mutableStateOf("") }
     var contrasena by remember { mutableStateOf("") }
+    var verContrasena by remember { mutableStateOf(false) }
     var codigoMfa by remember { mutableStateOf("") }
     var usarRecuperacion by remember { mutableStateOf(false) }
     var enviado by remember { mutableStateOf(false) }
@@ -60,7 +63,8 @@ fun AccesoScreen(
                     label = { Text("Contraseña") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     enabled = !estado.cargando,
-                    visualTransformation = PasswordVisualTransformation(),
+                    visualTransformation = transformacionClave(verContrasena),
+                    trailingIcon = { BotonVerClave(verContrasena, !estado.cargando) { verContrasena = !verContrasena } },
                     singleLine = true, isError = enviado && contrasena.isEmpty(),
                     supportingText = { if (enviado && contrasena.isEmpty()) Text("Escribe tu contraseña.") },
                     modifier = Modifier.fillMaxWidth(),

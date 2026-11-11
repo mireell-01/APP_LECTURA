@@ -1,5 +1,7 @@
 package com.lectoaventura.presentation.features.iam.screens
 
+import com.lectoaventura.presentation.components.BotonVerClave
+import com.lectoaventura.presentation.components.transformacionClave
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -36,17 +38,20 @@ internal fun MensajeIam(estado: EstadoGestionIam) {
 
 @Composable
 fun FormularioIamScreen(formulario: FormularioIam, rol: RolAdulto, estado: EstadoGestionIam,
-    perfil: PerfilGestionIam? = null, onEnviar: (SolicitudIam) -> Unit, onVolver: () -> Unit) {
+    perfil: PerfilGestionIam? = null, onEnviar: (SolicitudIam) -> Unit, onVolver: () -> Unit, onListo: () -> Unit = {}) {
     // Contraseñas, códigos y PIN no se guardan en Bundle ni almacenamiento local.
     val campos = remember(formulario) { mutableStateMapOf("version" to "menores-v1") }
     var aceptado by remember(formulario) { mutableStateOf(false) }
     var consentimiento by remember { mutableStateOf("") }
     var avatar by remember { mutableStateOf("BUHO") }
     var aviso by remember { mutableStateOf<String?>(null) }
+    val visibles = remember(formulario) { mutableStateMapOf<String, Boolean>() }
     var envios by remember { mutableIntStateOf(estado.completadas) }
     LaunchedEffect(estado.completadas) {
         if (estado.completadas > envios) {
             campos.clear(); aceptado = false; envios = estado.completadas
+            // Al terminar un paso se vuelve al panel, donde se ve el resultado y el paso siguiente.
+            if (formulario in listOf(FormularioIam.CONSENTIMIENTO, FormularioIam.PERFIL, FormularioIam.VINCULAR_CUENTA, FormularioIam.PIN)) onListo()
         }
     }
     BackHandler { if (!estado.cargando) onVolver() }
@@ -60,7 +65,8 @@ fun FormularioIamScreen(formulario: FormularioIam, rol: RolAdulto, estado: Estad
                     aviso = null
                 }, label = { Text(etiqueta) }, singleLine = true, enabled = !estado.cargando,
                     keyboardOptions = KeyboardOptions(keyboardType = if (numeros) KeyboardType.NumberPassword else if (secreto) KeyboardType.Password else if (clave == "email") KeyboardType.Email else KeyboardType.Text),
-                    visualTransformation = if (secreto) PasswordVisualTransformation() else VisualTransformation.None,
+                    visualTransformation = if (secreto) transformacionClave(visibles[clave] == true) else VisualTransformation.None,
+                    trailingIcon = if (secreto) ({ BotonVerClave(visibles[clave] == true, !estado.cargando) { visibles[clave] = visibles[clave] != true } }) else null,
                     modifier = Modifier.fillMaxWidth())
             }
             when (formulario) {
@@ -80,13 +86,20 @@ fun FormularioIamScreen(formulario: FormularioIam, rol: RolAdulto, estado: Estad
                     }
                 }
                 FormularioIam.CONSENTIMIENTO -> {
-                    Text("Registra la autorización del responsable antes de crear el perfil. Conserva el documento o comprobante al que corresponde esta referencia.")
-                    Text(if (rol == RolAdulto.FAMILIAR) "Autorización parental" else "Autorización institucional")
-                    campo("version", "Versión de la política aceptada", max = 40)
-                    campo("evidencia", "Referencia del documento de autorización", max = 1024)
-                    if (rol == RolAdulto.DOCENTE) campo("institucion", "Identificador de tu institución", max = 36)
-                    Row { Checkbox(checked = aceptado, onCheckedChange = { aceptado = it }, enabled = !estado.cargando)
-                        Text("Confirmo que cuento con la autorización indicada para el tratamiento de los datos del estudiante.") }
+                    if (rol == RolAdulto.FAMILIAR) {
+                        Text("Aviso para familias · menores-v1", style = MaterialTheme.typography.titleMedium)
+                        Text("LectoAventura guarda solo un alias, la edad en años, el avatar, un PIN protegido y su avance lector. No pedimos apellidos, fotos ni documentos del niño o la niña. Puedes pedir sus datos, eliminarlos o retirar esta autorización cuando quieras desde tu cuenta.")
+                        Row { Checkbox(checked = aceptado, onCheckedChange = { aceptado = it }, enabled = !estado.cargando)
+                            Text("Soy su adulto responsable, leí el aviso y autorizo que use LectoAventura.") }
+                    } else {
+                        Text("Registra la autorización del responsable antes de crear el perfil. Conserva el documento o comprobante al que corresponde esta referencia.")
+                        Text("Autorización institucional")
+                        campo("version", "Versión de la política aceptada", max = 40)
+                        campo("evidencia", "Referencia del documento de autorización", max = 1024)
+                        campo("institucion", "Identificador de tu institución", max = 36)
+                        Row { Checkbox(checked = aceptado, onCheckedChange = { aceptado = it }, enabled = !estado.cargando)
+                            Text("Confirmo que cuento con la autorización indicada para el tratamiento de los datos del estudiante.") }
+                    }
                 }
                 FormularioIam.VINCULAR_CUENTA -> {
                     Text("Escribe el usuario de la cuenta ya creada por el estudiante. No se cambiará su contraseña, perfil ni avatar.")
@@ -109,12 +122,21 @@ fun FormularioIamScreen(formulario: FormularioIam, rol: RolAdulto, estado: Estad
                                 label = { Text(avatarEstudiante(codigo) + " " + codigo.lowercase()) })
                         } }
                     }
-                    Text("Selecciona una autorización vigente")
                     val vigentes = estado.consentimientos.filter { !it.revocado }
-                    if (vigentes.isEmpty()) Text("Primero registra una autorización en Consentimientos.")
-                    vigentes.forEach { c ->
-                        FilterChip(selected = consentimiento == c.id, onClick = { consentimiento = c.id }, enabled = !estado.cargando,
-                            label = { Text("${c.tipo.lowercase()} · ${c.version} · ${c.id.takeLast(6)}") })
+                    // La autorización vigente se elige sola; solo se pregunta si hay más de una.
+                    LaunchedEffect(vigentes.map { it.id }) {
+                        if (vigentes.none { it.id == consentimiento }) consentimiento = vigentes.firstOrNull()?.id.orEmpty()
+                    }
+                    when {
+                        vigentes.isEmpty() -> Text("Primero da tu autorización desde «Mi cuenta».", color = MaterialTheme.colorScheme.error)
+                        vigentes.size == 1 -> Text("✅ Con tu autorización registrada.")
+                        else -> {
+                            Text("Elige la autorización para este perfil")
+                            vigentes.forEach { c ->
+                                FilterChip(selected = consentimiento == c.id, onClick = { consentimiento = c.id }, enabled = !estado.cargando,
+                                    label = { Text("${c.tipo.lowercase()} · ${c.version} · ${c.id.takeLast(6)}") })
+                            }
+                        }
                     }
                     campo("pin", "PIN de cuatro dígitos", true, true, 4)
                     campo("confirmarPin", "Repite el PIN", true, true, 4)
@@ -143,8 +165,31 @@ fun FormularioIamScreen(formulario: FormularioIam, rol: RolAdulto, estado: Estad
                 if (formulario in listOf(FormularioIam.REGISTRO, FormularioIam.RESTABLECER) && v("password") != v("confirmar")) {
                     aviso = "Las contraseñas no coinciden."; return@Button
                 }
-                if (formulario in listOf(FormularioIam.PIN, FormularioIam.PERFIL) && v("pin") != v("confirmarPin")) {
-                    aviso = "Los PIN no coinciden."; return@Button
+                if (formulario == FormularioIam.PERFIL) {
+                    // Se revisa aquí para decir exactamente qué corregir antes de enviar.
+                    val anio = v("anio").toIntOrNull(); val mes = v("mes").toIntOrNull()
+                    val hoy = java.util.Calendar.getInstance()
+                    val meses = if (anio == null || mes == null) -1 else (hoy.get(java.util.Calendar.YEAR) - anio) * 12 + hoy.get(java.util.Calendar.MONTH) + 1 - mes
+                    aviso = when {
+                        v("alias").trim().length < 2 -> "Escribe un alias de al menos 2 letras."
+                        anio == null || mes == null || mes !in 1..12 -> "Escribe el año (por ejemplo 2018) y el mes de nacimiento (1 a 12)."
+                        meses !in 60..167 -> "La edad debe estar entre 5 y 13 años. Revisa el año y el mes."
+                        consentimiento.isBlank() -> "Primero da tu autorización desde «Mi cuenta»."
+                        else -> null
+                    }
+                    if (aviso != null) return@Button
+                }
+                if (formulario in listOf(FormularioIam.PIN, FormularioIam.PERFIL)) {
+                    val pin = v("pin")
+                    aviso = when {
+                        pin.length != 4 -> "El PIN debe tener 4 números."
+                        pin != v("confirmarPin") -> "Los PIN no coinciden."
+                        pin.toSet().size == 1 || "01234567890123456789".contains(pin) || "98765432109876543210".contains(pin) ->
+                            "Ese PIN es fácil de adivinar. Evita números repetidos (1111) y seguidos (1234)."
+                        pin == v("anio") -> "No uses el año de nacimiento como PIN."
+                        else -> null
+                    }
+                    if (aviso != null) return@Button
                 }
                 val solicitud = when (formulario) {
                     FormularioIam.REGISTRO -> SolicitudIam.Registro(v("nombre"), v("email"), v("password"), rol)
@@ -152,7 +197,8 @@ fun FormularioIamScreen(formulario: FormularioIam, rol: RolAdulto, estado: Estad
                     FormularioIam.RECUPERAR -> SolicitudIam.Recuperar(v("email"))
                     FormularioIam.REENVIAR -> SolicitudIam.ReenviarVerificacion(v("email"))
                     FormularioIam.RESTABLECER -> SolicitudIam.Restablecer(v("token").trim(), v("password"))
-                    FormularioIam.CONSENTIMIENTO -> SolicitudIam.Consentir(if (rol == RolAdulto.FAMILIAR) "PARENTAL" else "INSTITUCIONAL", v("version"), v("evidencia"), v("institucion").trim(), aceptado)
+                    FormularioIam.CONSENTIMIENTO -> SolicitudIam.Consentir(if (rol == RolAdulto.FAMILIAR) "PARENTAL" else "INSTITUCIONAL", v("version").ifBlank { "menores-v1" },
+                        v("evidencia").ifBlank { "Aceptación digital del aviso para familias en LectoAventura" }, v("institucion").trim(), aceptado)
                     FormularioIam.PERFIL -> SolicitudIam.CrearPerfil(v("alias"), v("anio").toIntOrNull() ?: 0, v("mes").toIntOrNull() ?: 0, avatar, v("pin"), consentimiento)
                     FormularioIam.VINCULAR_CUENTA -> SolicitudIam.VincularCuentaEstudiante(v("usuario"), "menores-v1", aceptado)
                     FormularioIam.PIN -> SolicitudIam.CambiarPin(perfil?.id.orEmpty(), v("pin"))
@@ -187,7 +233,7 @@ fun PanelIamScreen(sesion: SesionAdulto, estado: EstadoGestionIam, onEnviar: (So
         return
     }
     formulario?.let { form ->
-        FormularioIamScreen(form, rol, estado, perfil, onEnviar, onVolver = { formulario = null; onLimpiar() })
+        FormularioIamScreen(form, rol, estado, perfil, onEnviar, onVolver = { formulario = null; onLimpiar() }, onListo = { formulario = null })
         return
     }
     fun abrir(form: FormularioIam) { onLimpiar(); formulario = form }
@@ -198,6 +244,24 @@ fun PanelIamScreen(sesion: SesionAdulto, estado: EstadoGestionIam, onEnviar: (So
             Text(if (rol == RolAdulto.FAMILIAR) "Identidad y acceso · Familia" else "Identidad y acceso · Docente")
             if (sesion.roles.size > 1) sesion.roles.forEach { r -> FilterChip(selected = rol == r, onClick = { rol = r }, label = { Text(r.name.lowercase()) }) }
             MensajeIam(estado)
+            if (rol == RolAdulto.FAMILIAR && estado.perfiles.isEmpty() && !estado.cargando) {
+                // Una cuenta familiar nueva aún no tiene niños: se explica el camino en tres pasos.
+                val autorizado = estado.consentimientos.any { !it.revocado }
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("¡Te damos la bienvenida! 👋", style = MaterialTheme.typography.titleLarge)
+                        Text("Para acompañar a tu hijo o hija en la lectura, sigue estos pasos:")
+                        Text((if (autorizado) "✅" else "1️⃣") + " Da tu autorización como adulto responsable.", style = MaterialTheme.typography.titleSmall)
+                        if (!autorizado) Button(onClick = { abrir(FormularioIam.CONSENTIMIENTO) }, enabled = !estado.cargando,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Dar autorización") }
+                        Text("2️⃣ Crea su perfil de lectura: un alias, su edad, un avatar y un PIN.", style = MaterialTheme.typography.titleSmall)
+                        if (autorizado) Button(onClick = { abrir(FormularioIam.PERFIL) }, enabled = !estado.cargando,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Crear su perfil") }
+                        TextButton(onClick = { abrir(FormularioIam.VINCULAR_CUENTA) }, enabled = !estado.cargando) { Text("¿Ya tiene su propia cuenta? Vincúlala aquí") }
+                        Text("3️⃣ Vincula este celular. Tu hijo o hija entra con «🏠 Leer en casa con mi PIN», y aquí verás sus cuentos terminados, su tiempo de lectura y sus habilidades.", style = MaterialTheme.typography.titleSmall)
+                    }
+                }
+            }
             OutlinedButton(onClick = { onEnviar(SolicitudIam.Consultar) }, enabled = !estado.cargando) { Text("Actualizar") }
             Text("Perfiles", style = MaterialTheme.typography.titleLarge)
             if (estado.perfiles.isEmpty()) Text("Todavía no hay perfiles para mostrar.")
@@ -240,6 +304,19 @@ fun PanelIamScreen(sesion: SesionAdulto, estado: EstadoGestionIam, onEnviar: (So
                     TextButton(onClick = { confirmar = SolicitudIam.Eliminar(p.id) }, enabled = !estado.cargando) { Text("Solicitar eliminación") }
                 }
             } }
+            if (rol == RolAdulto.FAMILIAR && estado.perfiles.any { it.estado == "ACTIVO" }) {
+                // Cómo entra el niño: celular vinculado + avatar + PIN.
+                Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("📱 ¿Cómo entra a leer?", style = MaterialTheme.typography.titleMedium)
+                        Text("1. Toca «Vincular este celular».")
+                        Text("2. Cierra tu sesión.")
+                        Text("3. En la pantalla de inicio toca «🏠 Leer en casa con mi PIN», elige su avatar y escribe su PIN.")
+                        Button(onClick = { onEnviar(SolicitudIam.VincularDispositivo) }, enabled = !estado.cargando,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Vincular este celular") }
+                    }
+                }
+            }
             Button(onClick = { abrir(FormularioIam.PERFIL) }, enabled = !estado.cargando && estado.consentimientos.any { !it.revocado }) { Text("Crear perfil") }
             if (rol == RolAdulto.FAMILIAR) panelAsistente()
             Text("Consentimientos", style = MaterialTheme.typography.titleLarge)

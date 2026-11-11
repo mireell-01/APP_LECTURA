@@ -1,5 +1,7 @@
 package com.lectoaventura.presentation.features.escuela
 
+import com.lectoaventura.presentation.components.BotonVerClave
+import com.lectoaventura.presentation.components.transformacionClave
 import com.lectoaventura.presentation.components.esFixtureTecnico
 import com.lectoaventura.presentation.components.tituloVisible
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,6 +13,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -54,11 +58,15 @@ fun EscuelaScreen(estado: EstadoEscuela, onCargar: () -> Unit, onDetalle: (Strin
                   onVerHistorial: (String, String) -> Unit, onLimpiarTarjetas: () -> Unit,
                   panelAsistente: @Composable (String) -> Unit = {},
                   onSugerirComentario: (String, (String) -> Unit) -> Unit = { _, _ -> },
+                  onAutorizarInstitucion: (String) -> Unit = {},
+                  mensajeAutorizacion: String? = null,
                   onSalir: () -> Unit) {
+    var autorizaInstitucion by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var errorImpresion by remember { mutableStateOf<String?>(null) }
     var aulaId by remember { mutableStateOf("") }; var nombre by remember { mutableStateOf("") }
     var alias by remember { mutableStateOf("") }; var pin by remember { mutableStateOf("") }
+    var verPin by remember { mutableStateOf(false) }
     var comentario by remember { mutableStateOf("") }; var grado by remember { mutableIntStateOf(1) }
     var nacimiento by remember { mutableIntStateOf(2018) }; var mes by remember { mutableIntStateOf(1) }
     var institucionIndex by remember { mutableIntStateOf(0) }
@@ -128,8 +136,24 @@ fun EscuelaScreen(estado: EstadoEscuela, onCargar: () -> Unit, onDetalle: (Strin
             }
             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Crear aula", style = MaterialTheme.typography.titleMedium)
-                if (estado.instituciones.isEmpty() || estado.consentimientos.isEmpty()) Text("Tu cuenta aún no está vinculada a una institución con autorización vigente. Un administrador debe completar ese vínculo antes de crear un aula.")
-                else {
+                if (estado.instituciones.isEmpty()) {
+                    // Paso 1: la docente se registra sola; el administrador confirma su colegio (protege a los niños).
+                    Text("✅ Tu cuenta docente ya está creada.", fontWeight = FontWeight.Bold)
+                    Text("Para cuidar los datos de los niños, el administrador de LectoAventura debe vincularte con tu colegio antes de crear aulas. Dale tu correo; cuando te vincule, toca «Comprobar de nuevo».")
+                    OutlinedButton(onClick = onCargar, enabled = !estado.cargando) { Text("Comprobar de nuevo") }
+                } else if (estado.consentimientos.isEmpty()) {
+                    // Paso 2: con el colegio vinculado, la docente registra la autorización institucional.
+                    val inst = estado.instituciones.getOrNull(institucionIndex.coerceAtMost(estado.instituciones.lastIndex))
+                    Text("Tu colegio: ${inst?.nombre ?: "—"}", fontWeight = FontWeight.Bold)
+                    Text("Último paso: registra que tu institución autorizó el uso de LectoAventura con sus estudiantes.")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = autorizaInstitucion, onCheckedChange = { autorizaInstitucion = it })
+                        Text("Confirmo que mi institución autorizó el tratamiento de los datos de sus estudiantes.")
+                    }
+                    Button(onClick = { inst?.let { onAutorizarInstitucion(it.id) } }, enabled = autorizaInstitucion && inst != null,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Registrar autorización") }
+                    mensajeAutorizacion?.let { Text(it) }
+                } else {
                     val inst = estado.instituciones.getOrNull(institucionIndex.coerceAtMost(estado.instituciones.lastIndex))
                     val consent = estado.consentimientos.firstOrNull { it.institucionId == inst?.id }
                     Text("Institución: ${inst?.nombre ?: "—"}")
@@ -153,7 +177,7 @@ fun EscuelaScreen(estado: EstadoEscuela, onCargar: () -> Unit, onDetalle: (Strin
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(nacimiento.toString(), { it.toIntOrNull()?.let { n -> nacimiento = n } }, label = { Text("Año de nacimiento") }, modifier = Modifier.weight(1f), singleLine = true)
                         OutlinedTextField(mes.toString(), { it.toIntOrNull()?.let { n -> mes = n } }, label = { Text("Mes") }, modifier = Modifier.weight(1f), singleLine = true)
-                        OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(4) }, label = { Text("PIN") }, modifier = Modifier.weight(1f), singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                        OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(4) }, label = { Text("PIN") }, modifier = Modifier.weight(1f), singleLine = true, visualTransformation = transformacionClave(verPin), trailingIcon = { BotonVerClave(verPin) { verPin = !verPin } }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
                     }
                     Button(enabled = aulaSeleccionada?.estado == "ACTIVA" && !estado.cargando && alias.isNotBlank() && pin.length == 4, onClick = { onMatricular(aulaId, alias, nacimiento, mes, pin); alias = ""; pin = "" }) { Text("Matricular") }
                 } }

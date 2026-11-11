@@ -1,5 +1,7 @@
 package com.lectoaventura.presentation.features.iam.screens
 
+import com.lectoaventura.presentation.components.BotonVerClave
+import com.lectoaventura.presentation.components.transformacionClave
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -32,6 +34,7 @@ fun AccesoEstudianteScreen(estado: EstadoEstudiante, onVolver: () -> Unit,
     LaunchedEffect(Unit) { onBuscar() }
     // El acceso infantil usa el celular vinculado por la familia; no solicita un código escolar.
     var pin by remember(estado.perfil?.id) { mutableStateOf("") }
+    var verPin by remember { mutableStateOf(false) }
     val enviarPin = {
         if (!estado.cargando && pin.length == 4) {
             val enviado = pin; pin = ""; onEntrar(enviado)
@@ -85,7 +88,8 @@ fun AccesoEstudianteScreen(estado: EstadoEstudiante, onVolver: () -> Unit,
                     OutlinedTextField(value = pin, onValueChange = { value ->
                         if (value.length <= 4 && value.all { it in '0'..'9' }) pin = value
                     }, label = { Text("PIN de 4 números") }, singleLine = true, enabled = !estado.cargando,
-                        visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = transformacionClave(verPin), modifier = Modifier.fillMaxWidth(),
+                        trailingIcon = { BotonVerClave(verPin, !estado.cargando) { verPin = !verPin } },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { enviarPin() }))
                     Button(onClick = { enviarPin() }, enabled = !estado.cargando && pin.length == 4,

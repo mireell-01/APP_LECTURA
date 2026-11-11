@@ -30,7 +30,7 @@ internal class HttpGestionIamRepository(private val baseUrl: String, private val
                 val vinculo = result.getString("dispositivoToken")
                 require(Regex("[a-f0-9]{64}").matches(vinculo))
                 dispositivo.guardar(vinculo)
-                DatosIam("Celular vinculado durante 30 días. Cierra tu sesión y elige Soy estudiante → Leer en casa.")
+                DatosIam("Celular vinculado durante 30 días. Cierra tu sesión y toca «🏠 Leer en casa con mi PIN».")
             }
             SolicitudIam.DesvincularDispositivo -> {
                 dispositivo.borrar()
@@ -128,7 +128,7 @@ internal class HttpGestionIamRepository(private val baseUrl: String, private val
             is SolicitudIam.CrearPerfil -> {
                 post("estudiantes", JSONObject().put("alias", s.alias.trim()).put("anioNacimiento", s.anio)
                     .put("mesNacimiento", s.mes).put("avatarCodigo", s.avatar).put("pin", s.pin).put("consentimientoId", s.consentimiento))
-                DatosIam("Perfil creado. Guarda el PIN en un lugar seguro; no se puede consultar después.")
+                DatosIam("¡Perfil creado! Guarda el PIN en un lugar seguro. Ahora toca «Vincular este celular para leer en casa».")
             }
             is SolicitudIam.VincularCuentaEstudiante -> {
                 post("estudiantes/vincular-cuenta", JSONObject().put("usuario", s.usuario.trim().lowercase())
