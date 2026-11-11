@@ -23,7 +23,12 @@ private val Muted = Color(0xFF8065B0)
 @Composable
 fun AsistentePanel(estado: EstadoAsistente, onAbrir: () -> Unit, onOcultar: () -> Unit,
     onPreguntar: (String) -> Unit, onAtajo: (AtajoAsistente) -> Unit) {
-    if (!estado.disponible) return
+    if (!estado.disponible) {
+        // Sin activación de un adulto el asistente no aparece; se explica para que el niño sepa que existe.
+        if (estado.sesionId != null && !estado.cargando && estado.error == null)
+            Text("🦉 Tu asistente de lectura aparece cuando tu familia o tu docente lo activan.", color = Muted, fontSize = 13.sp)
+        return
+    }
     if (!estado.abierto) {
         OutlinedButton(onClick = onAbrir, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
             Text("🦉  Ayúdame a pensar", fontWeight = FontWeight.Bold, color = Violet)
