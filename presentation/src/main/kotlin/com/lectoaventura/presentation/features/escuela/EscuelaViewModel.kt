@@ -38,7 +38,9 @@ class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() 
         val detail = repository.detalle(id)
         val pending = repository.pendientes(id)
         val missions = repository.misionesDisponibles(id)
+        val requests = runCatching { repository.solicitudes(id) }.getOrDefault(emptyList())
         current.copy(
+            solicitudes = requests,
             estudiantes = detail.first,
             rubrica = detail.second,
             asignaciones = detail.third,
@@ -47,6 +49,19 @@ class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() 
             detalleEstudiante = null,
             informeImportacion = null,
             mensaje = null,
+        )
+    }
+
+    /** La docente acepta o rechaza a un niño que pidió unirse; luego se recarga el aula. */
+    fun decidirSolicitud(aulaId: String, solicitudId: String, aceptar: Boolean) = operar { current ->
+        val alias = current.solicitudes.firstOrNull { it.id == solicitudId }?.alias.orEmpty()
+        repository.decidirSolicitud(solicitudId, aceptar)
+        val detail = repository.detalle(aulaId)
+        current.copy(
+            estudiantes = detail.first, asignaciones = detail.third,
+            solicitudes = runCatching { repository.solicitudes(aulaId) }.getOrDefault(emptyList()),
+            aulas = runCatching { repository.listar() }.getOrDefault(current.aulas),
+            mensaje = if (aceptar) "$alias ya está en tu aula." else "Solicitud de $alias rechazada.", error = null,
         )
     }
 

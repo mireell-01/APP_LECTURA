@@ -72,6 +72,12 @@ class HttpEscuelaRepository(private val base:String,private val acceso:HttpAcces
     }
     private fun rubric(j:JSONObject)=j.getJSONArray("rubrica").let{a->(0 until a.length()).map{a.getJSONObject(it).let{x->RubricaDocente(x.getInt("nivel"),x.getString("nombre"),x.getString("descripcion"))}}}
     override fun crear(input:NuevaAula)=request("POST","aulas",JSONObject().put("id",input.id).put("institucionId",input.institucionId).put("consentimientoId",input.consentimientoId).put("nombre",input.nombre).put("grado",input.grado).put("anioLectivo",input.anioLectivo)).getString("codigo")
+    override fun solicitudes(aulaId:String):List<SolicitudAula> {
+        val lista=request("GET","aulas/$aulaId/solicitudes").getJSONArray("solicitudes")
+        return (0 until lista.length()).map { i -> lista.getJSONObject(i).let { x ->
+            SolicitudAula(x.getString("id"),x.getString("alias"),x.optString("avatarCodigo","BUHO"),if(x.isNull("edad")) null else x.getInt("edad")) } }
+    }
+    override fun decidirSolicitud(solicitudId:String,aceptar:Boolean){request("POST","solicitudes-aula/$solicitudId/decision",JSONObject().put("aceptar",aceptar))}
     override fun archivar(aulaId:String){request("POST","aulas/$aulaId/archivo")}
     override fun matricular(aulaId:String,input:NuevoEstudianteAula){request("POST","aulas/$aulaId/estudiantes",JSONObject().put("id",input.id).put("alias",input.alias).put("anioNacimiento",input.anioNacimiento).put("mesNacimiento",input.mesNacimiento).put("avatarCodigo",input.avatarCodigo).put("pin",input.pin))}
     override fun importarCsv(aulaId:String,contenido:String):ResultadoImportacionCsv {
