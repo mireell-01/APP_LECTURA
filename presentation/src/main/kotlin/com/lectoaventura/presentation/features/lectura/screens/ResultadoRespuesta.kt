@@ -90,21 +90,27 @@ internal fun ResultadoRespuesta(
                                 fontWeight = FontWeight.Black, color = acento)
                         }
                     }
+                    // Un solo mensaje por resultado: la pista o la explicación del servidor, sin repetirla.
                     when {
-                        explicacion -> Text("Esta vez no salió. Mira la explicación y sigue con la próxima pregunta.", fontSize = 18.sp, lineHeight = 26.sp)
-                        resultado.correcta == false -> Text("Vuelve al texto con esta pista. ¡Tú puedes!", fontSize = 18.sp, lineHeight = 26.sp)
-                        resultado.correcta == true -> Text("¡Muy bien! Encontraste la respuesta en la lectura.", fontSize = 18.sp, lineHeight = 26.sp)
-                        else -> Text("Pendiente de revisión", fontWeight = FontWeight.Bold, color = acento)
+                        resultado.correcta == false && !resultado.cerrada ->
+                            PistaDestacada(resultado.pistasUsadas, resultado.retroalimentacion, acento)
+                        explicacion -> {
+                            Text("La respuesta era otra. Así se resuelve:", fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                            Text(resultado.retroalimentacion, fontSize = 20.sp, lineHeight = 29.sp)
+                        }
+                        resultado.correcta == null -> {
+                            Text("Pendiente de revisión", fontWeight = FontWeight.Bold, color = acento)
+                            Text(resultado.retroalimentacion, fontSize = 18.sp, lineHeight = 26.sp)
+                        }
+                        else -> Text(resultado.retroalimentacion, fontSize = 20.sp, lineHeight = 29.sp)
                     }
-                    HorizontalDivider(color = acento.copy(alpha = 0.2f))
-                    Text(resultado.retroalimentacion, fontSize = 20.sp, lineHeight = 29.sp)
                 }
                 apoyoDePista()
                 if (resultado.correcta == false && !resultado.cerrada) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         PuntosIntento(resultado.intentos, acento)
-                        Text("Intento ${resultado.intentos} de 4 · Pista ${resultado.pistasUsadas} de 3", fontWeight = FontWeight.Bold, color = acento)
-                        Text("Si en el cuarto intento no sale, te explicamos la respuesta y sigues avanzando.", fontSize = 14.sp, color = Color(0xFF5B4A80))
+                        Text(if (resultado.intentos >= 3) "Último intento" else "Intento ${resultado.intentos} de 4",
+                            fontWeight = FontWeight.Bold, color = acento)
                     }
                 }
                 Button(
@@ -127,6 +133,19 @@ internal fun ResultadoRespuesta(
             }
         }
         if (resultado.correcta == true) Confeti(resultado, Modifier.matchParentSize())
+    }
+}
+
+/** La pista del momento, destacada y numerada (P1 a P3). */
+@Composable
+internal fun PistaDestacada(numero: Int, texto: String, acento: Color) {
+    Row(Modifier.fillMaxWidth().background(Color.White.copy(alpha = 0.85f), RoundedCornerShape(18.dp)).padding(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("💡", fontSize = 26.sp)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Pista ${numero.coerceIn(1, 3)} de 3", fontWeight = FontWeight.Black, color = acento, fontSize = 15.sp)
+            Text(texto, fontSize = 19.sp, lineHeight = 27.sp)
+        }
     }
 }
 

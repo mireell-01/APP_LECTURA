@@ -53,6 +53,7 @@ fun EscuelaScreen(estado: EstadoEscuela, onCargar: () -> Unit, onDetalle: (Strin
                   onValorar: (String, Int, String, String) -> Unit,
                   onVerHistorial: (String, String) -> Unit, onLimpiarTarjetas: () -> Unit,
                   panelAsistente: @Composable (String) -> Unit = {},
+                  onSugerirComentario: (String, (String) -> Unit) -> Unit = { _, _ -> },
                   onSalir: () -> Unit) {
     val context = LocalContext.current
     var errorImpresion by remember { mutableStateOf<String?>(null) }
@@ -288,6 +289,7 @@ fun EscuelaScreen(estado: EstadoEscuela, onCargar: () -> Unit, onDetalle: (Strin
                     Text("${r.alias} · ${tituloVisible(r.titulo)}", style = MaterialTheme.typography.titleMedium); Text(r.enunciado)
                     r.contenido.values.forEach { Text(it) }; if (r.pistasUsadas > 0) Text("Pistas usadas: ${r.pistasUsadas}")
                     OutlinedTextField(comentario, { comentario = it }, label = { Text("Comentario para el estudiante") }, modifier = Modifier.fillMaxWidth())
+                    TextButton(enabled = !estado.cargando, onClick = { onSugerirComentario(r.id) { comentario = it } }) { Text("✨ Sugerir un comentario (borrador para revisar)") }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { (1..3).forEach { level -> Button(enabled = !estado.cargando, onClick = { onValorar(r.id, level, comentario, aulaId) }) { Text("${level}: ${estado.rubrica.firstOrNull { it.nivel == level }?.nombre ?: "Nivel"}") } } }
                 } } }
             }

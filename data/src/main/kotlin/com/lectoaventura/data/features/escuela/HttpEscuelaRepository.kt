@@ -103,5 +103,6 @@ class HttpEscuelaRepository(private val base:String,private val acceso:HttpAcces
         val j=request("GET","aulas/$aulaId/respuestas-abiertas");val answers=j.array("respuestas").let{a->(0 until a.length()).map{a.getJSONObject(it).let{x->val content=x.getJSONObject("contenido");val values=linkedMapOf<String,String>();listOf("texto","justificacion").forEach{k->if(!content.isNull(k))values[k]=content.getString(k)};RespuestaDocente(x.getString("id"),x.getString("estudianteId"),x.getString("alias"),x.getString("titulo"),x.getString("enunciado"),values,x.getInt("pistasUsadas"),x.getString("habilidad"),x.getString("versionId"))}}}
         return answers to rubric(j)
     }
+    override fun borradorRetroalimentacion(respuestaId:String):String=request("GET","respuestas/$respuestaId/borrador-retroalimentacion").getString("borrador").take(500)
     override fun valorar(respuestaId:String,nivel:Int,retroalimentacion:String){request("POST","respuestas/$respuestaId/valoracion",JSONObject().put("nivel",nivel).put("retroalimentacion",retroalimentacion))}
 }

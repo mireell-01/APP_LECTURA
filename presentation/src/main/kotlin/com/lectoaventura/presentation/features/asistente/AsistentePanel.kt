@@ -55,6 +55,7 @@ fun AsistentePanel(estado: EstadoAsistente, onAbrir: () -> Unit, onOcultar: () -
                     }
                 }
                 var texto by rememberSaveable(estado.sesionId) { mutableStateOf("") }
+                com.lectoaventura.presentation.components.BotonDictar({ texto = (texto + " " + it).trim().take(300) }, enabled)
                 OutlinedTextField(value = texto, onValueChange = { if (it.length <= 300) texto = it }, enabled = enabled,
                     label = { Text("Escribe tu pregunta") }, modifier = Modifier.fillMaxWidth(),
                     supportingText = { Text("${texto.length}/300 · No escribas datos personales") })

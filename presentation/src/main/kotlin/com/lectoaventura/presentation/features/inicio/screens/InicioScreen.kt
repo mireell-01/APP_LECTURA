@@ -147,7 +147,7 @@ fun InicioScreen(
                             TarjetaMenu("Mi progreso lector",
                                 if (perfil == null) "Mira tus cinco habilidades lectoras."
                                 else "${perfil.lecturasCompletadas} cuentos terminados\n${perfil.actividadesValoradas} actividades valoradas",
-                                { tab = 3 }) { Text("📊", fontSize = 40.sp) }
+                                { tab = 2 }) { Text("📊", fontSize = 40.sp) }
                             TarjetaRetoInicio(reto.reto?.titulo?.let(::tituloVisible), reto.reto?.estado == "COMPLETADO") { tab = 2 }
                             TarjetaMenu("Todos los cuentos", "Elige cualquier historia de la biblioteca.", { tab = 1; verBiblioteca = true }) {
                                 ArteImagen(R.drawable.ilu_mini_arbol)
@@ -181,12 +181,13 @@ fun InicioScreen(
                         }
                     }
                     tab == 2 -> {
-                        CabeceraMagica("Mis grandes logros", "Tus puntos y avances guardados.", R.drawable.ilu_medalla)
+                        CabeceraMagica("Mi progreso", "Tu nivel, tus rachas y tus habilidades lectoras.", R.drawable.ilu_medalla)
                         Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            if (perfilEstudiante == null) TarjetaAviso("Tu pasaporte", "Inicia sesión para guardar tus logros.")
+                            if (perfilEstudiante == null) TarjetaAviso("Tu progreso", "Inicia sesión para guardar tu avance.")
                             else {
                                 PasaportePanel(pasaporte, onActualizarPasaporte)
                                 RetoPanel(reto, onActualizarReto, onResponderReto)
+                                PerfilLectorPanel(progreso, onActualizarProgreso, onAbrirCuento)
                                 ArteImagen(R.drawable.ilu_trofeo, Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(26.dp)))
                             }
                         }
@@ -197,7 +198,7 @@ fun InicioScreen(
                         Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             if (perfilEstudiante != null) {
                                 SelectorAvatar(perfilEstudiante.avatarCodigo, avatarGuardando, errorAvatar, onElegirAvatar)
-                                PerfilLectorPanel(progreso, onActualizarProgreso, onAbrirCuento)
+                                TarjetaMenu("Mi progreso", "Mira tu nivel, tus rachas y tus cinco habilidades.", { tab = 2 }) { Text("📊", fontSize = 40.sp) }
                             } else {
                                 listOf(
                                     Triple("ESTUDIANTE", "Soy estudiante", "Descubre historias y reúne tus logros."),
@@ -363,10 +364,11 @@ private fun RetoPanel(estado: EstadoReto, actualizar: () -> Unit, responder: (Li
         reto == null -> InfoCard("Reto del día", "Abre una actividad breve para practicar tu habilidad más débil.") {
             TextButton(onClick = actualizar) { Text("Cargar reto") }
         }
-        else -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White)
-            .border(2.dp, Color(0xFFE2D6FF), RoundedCornerShape(24.dp)).padding(18.dp),
+        else -> Column(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFFFF1C9), Color(0xFFFFFBF0))))
+            .border(2.dp, Color(0xFFFFD447), RoundedCornerShape(24.dp)).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Reto del día · ${reto.habilidad}", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Ink)
+            Text("🎯 Reto del día · +15 puntos", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Ink)
             Text(tituloVisible(reto.titulo), fontSize = 14.sp, color = Muted)
             reto.contexto.forEach { Text(it.texto, color = Ink, fontSize = 16.sp, lineHeight = 24.sp) }
             Text(reto.enunciado, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -467,7 +469,7 @@ private fun MagicNavigation(selected: Int, onSelect: (Int) -> Unit) {
     Surface(color = Paper) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 7.dp).fillMaxWidth().shadow(6.dp, RoundedCornerShape(28.dp))
             .background(Color.White, RoundedCornerShape(28.dp)).padding(7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            listOf("Inicio", "Mundos", "Logros", "Mi perfil").forEachIndexed { index, label ->
+            listOf("Inicio", "Mundos", "Progreso", "Mi perfil").forEachIndexed { index, label ->
                 val activo = selected == index
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(21.dp))
                     .background(if (activo) Brush.verticalGradient(listOf(Color(0xFF9E60FF), Color(0xFF6324F5))) else Brush.verticalGradient(listOf(colors[index], colors[index])))

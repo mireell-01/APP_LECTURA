@@ -118,6 +118,7 @@ fun LectoAventuraApp(
     avatarGuardando: String? = null,
     errorAvatar: String? = null,
     onElegirAvatar: (String) -> Unit = {},
+    onSugerirComentario: (String, (String) -> Unit) -> Unit = { _, _ -> },
 ) {
     var formularioIam by remember { mutableStateOf<FormularioIam?>(null) }
     var acceso by rememberSaveable { mutableStateOf<String?>(null) }
@@ -191,7 +192,7 @@ fun LectoAventuraApp(
     } else if (acceso == "DOCENTE") {
         val docente = estadoAcceso.sesion?.roles?.contains(RolAdulto.DOCENTE) == true
         when {
-            docente -> EscuelaScreen(escuela, onCargarEscuela, onDetalleAula, onCrearAula, onMatricularAula, onImportarCsvAula, biblioteca, onAsignarAula, onAsignarMisionAula, onValorarRespuesta, onHistorialEstudiante, onLimpiarTarjetasDocente, panelAsistenteAula) {
+            docente -> EscuelaScreen(escuela, onCargarEscuela, onDetalleAula, onCrearAula, onMatricularAula, onImportarCsvAula, biblioteca, onAsignarAula, onAsignarMisionAula, onValorarRespuesta, onHistorialEstudiante, onLimpiarTarjetasDocente, panelAsistenteAula, onSugerirComentario) {
                 acceso = null; onSalir(); onLimpiarEstudiante()
             }
             estadoAcceso.sesion != null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -208,7 +209,7 @@ fun LectoAventuraApp(
         }
         if (avisoModulo) AlertDialog(onDismissRequest = { avisoModulo = false },
             title = { Text("¡Ya estás dentro!") },
-            text = { Text("Tu acceso está listo. Las lecturas, actividades y logros se habilitarán en los siguientes módulos.") },
+            text = { Text("Tu acceso está listo. Explora tus mundos, cuentos y progreso desde el inicio.") },
             confirmButton = { TextButton(onClick = { avisoModulo = false }) { Text("Entendido") } })
     }
 }

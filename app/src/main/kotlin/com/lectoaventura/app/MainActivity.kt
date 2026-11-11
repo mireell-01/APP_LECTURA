@@ -273,6 +273,7 @@ class MainActivity : ComponentActivity() {
                     onMatricularAula = escuelaViewModel::matricular,
                     onImportarCsvAula = escuelaViewModel::importarCsv,
                     onValorarRespuesta = escuelaViewModel::valorar,
+                    onSugerirComentario = escuelaViewModel::sugerirComentario,
                     diagnostico = diagnosticoViewModel.estado,
                     onSeleccionarDiagnostico = diagnosticoViewModel::seleccionar,
                     onResponderDiagnostico = diagnosticoViewModel::responder,

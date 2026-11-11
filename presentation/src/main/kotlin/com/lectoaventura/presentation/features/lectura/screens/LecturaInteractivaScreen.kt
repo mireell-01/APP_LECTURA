@@ -24,6 +24,9 @@ import com.lectoaventura.presentation.features.lectura.viewmodels.EstadoLectura
 import com.lectoaventura.presentation.features.inicio.screens.RemoteLibraryImage
 import com.lectoaventura.presentation.components.OpcionRespuesta
 import com.lectoaventura.presentation.components.Confeti
+import com.lectoaventura.presentation.components.BotonDictar
+import com.lectoaventura.presentation.components.BotonEscuchar
+import com.lectoaventura.presentation.components.rememberLectorVoz
 import com.lectoaventura.presentation.components.SonidoAlMostrar
 import com.lectoaventura.presentation.components.entradaConRebote
 import com.lectoaventura.presentation.R
@@ -119,8 +122,10 @@ private fun LecturaEnCurso(s: SesionLectura, enabled: Boolean, onResponder: (Res
     var leyendo by rememberSaveable(s.id,item?.id) { mutableStateOf(item?.momento!="ANTES") }
     val momento=when(item?.momento){"ANTES"->"Antes de leer";"DURANTE"->"Mientras leemos";else->"Después de leer"}
     Text(momento,fontWeight=FontWeight.Bold,fontSize=22.sp,color=Violet)
+    val voz=rememberLectorVoz()
     if(leyendo) {
         val paragraphs=s.oraciones.groupBy { it.parrafo }.values.toList()
+        BotonEscuchar(voz,s.oraciones.joinToString(" "){it.texto},"🔊 Escuchar el cuento")
         val illustrations=s.imagenes.filter { it.uso=="ILUSTRACION" }
         s.imagenes.firstOrNull { it.uso=="PORTADA" }?.let { RemoteLibraryImage(it.url,it.textoAlternativo,Modifier.fillMaxWidth().aspectRatio(1.35f)) }
         paragraphs.forEachIndexed { index, sentences ->
@@ -133,7 +138,8 @@ private fun LecturaEnCurso(s: SesionLectura, enabled: Boolean, onResponder: (Res
         Button(onClick={leyendo=false},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(if(item==null) "Ya terminé de leer" else "Explorar la pregunta")}
     } else if(item!=null) {
         TextButton(onClick={leyendo=true},enabled=s.oraciones.isNotEmpty()){Text("Volver al texto")}
-        s.ultimoResultado?.takeIf { !it.cerrada }?.let { Text("Pista ${it.pistasUsadas}: ${it.retroalimentacion}",color=Violet); ApoyoDePista(it) }
+        s.ultimoResultado?.takeIf { !it.cerrada }?.let { PistaDestacada(it.pistasUsadas,it.retroalimentacion,Violet); ApoyoDePista(it) }
+        BotonEscuchar(voz,item.enunciado+" "+item.opciones.joinToString(". "){it.texto},"🔊 Escuchar la pregunta")
         key(item.id) { Actividad(item,s,enabled,onResponder) }
     } else {
         Text("Antes pensabas: ${s.prediccion}",color=Ink,fontSize=18.sp)
@@ -144,10 +150,12 @@ private fun LecturaEnCurso(s: SesionLectura, enabled: Boolean, onResponder: (Res
 
 @Composable
 private fun ApoyoDePista(resultado: ResultadoLectura) {
-    resultado.referenciaTexto?.let { Text(it,color=Violet,fontWeight=FontWeight.Bold) }
+    // La referencia se omite si la pista ya nombra el párrafo; así no se repite la misma indicación.
+    resultado.referenciaTexto?.takeUnless { resultado.retroalimentacion.contains("párrafo",ignoreCase=true) || resultado.parrafosApoyo.isNotEmpty() }
+        ?.let { Text("📍 $it",color=Violet,fontWeight=FontWeight.Bold) }
     resultado.parrafosApoyo.forEach { paragraph ->
         Column(Modifier.fillMaxWidth().background(Color(0xFFFFF0B8),RoundedCornerShape(12.dp)).padding(12.dp)) {
-            Text("Párrafo ${paragraph.parrafo} · Vuelve a explorar",color=Ink,fontWeight=FontWeight.Bold)
+            Text("📖 Párrafo ${paragraph.parrafo}",color=Ink,fontWeight=FontWeight.Bold)
             Text(paragraph.texto,color=Ink,fontSize=20.sp,lineHeight=29.sp)
         }
     }
@@ -156,6 +164,7 @@ private fun ApoyoDePista(resultado: ResultadoLectura) {
 @Composable
 private fun TextoLibre(label: String, enabled: Boolean, key: String, button: String,onSubmit:(String)->Unit) {
     var text by rememberSaveable(key) { mutableStateOf("") }
+    BotonDictar({ text=(text+" "+it).trim().take(500) },enabled)
     OutlinedTextField(value=text,onValueChange={if(it.length<=500)text=it},label={Text(label)},enabled=enabled,modifier=Modifier.fillMaxWidth(),minLines=3,supportingText={Text("${text.length}/500 · Evita escribir datos personales")})
     Button(onClick={onSubmit(text.trim())},enabled=enabled && text.isNotBlank(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(button)}
 }
@@ -192,12 +201,12 @@ private fun Actividad(item: ActividadLectura,s: SesionLectura,enabled:Boolean,on
                 }
             }
         }
-        "ESCRITURA" -> OutlinedTextField(value=text,onValueChange={if(it.length<=500)text=it},enabled=enabled,label={Text("Mi idea")},modifier=Modifier.fillMaxWidth(),minLines=3,supportingText={Text("${text.length}/500 · Evita datos personales")})
+        "ESCRITURA" -> { BotonDictar({ text=(text+" "+it).trim().take(500) },enabled); OutlinedTextField(value=text,onValueChange={if(it.length<=500)text=it},enabled=enabled,label={Text("Mi idea")},modifier=Modifier.fillMaxWidth(),minLines=3,supportingText={Text("${text.length}/500 · Evita datos personales")}) }
     }
     if(item.requiereJustificacion) {
         Text("¿Por qué piensas eso?",fontWeight=FontWeight.Bold,color=Ink)
         if(s.rangoEdad=="R1") item.justificaciones.forEach { option -> OpcionRespuesta(texto=option.texto,seleccionada=whyId==option.id,onSeleccionar={whyId=option.id},enabled=enabled) }
-        else OutlinedTextField(value=why,onValueChange={if(it.length<=500)why=it},enabled=enabled,label={Text("Mi razón")},modifier=Modifier.fillMaxWidth(),minLines=2,supportingText={Text("${why.length}/500")})
+        else { BotonDictar({ why=(why+" "+it).trim().take(500) },enabled); OutlinedTextField(value=why,onValueChange={if(it.length<=500)why=it},enabled=enabled,label={Text("Mi razón")},modifier=Modifier.fillMaxWidth(),minLines=2,supportingText={Text("${why.length}/500")}) }
     }
     val answerReady=when(item.modalidad){"ESCRITURA"->text.isNotBlank();"ORDENAMIENTO"->ordered.isNotEmpty();else->selected.isNotEmpty()}
     val whyReady=!item.requiereJustificacion || if(s.rangoEdad=="R1")whyId!=null else why.isNotBlank()

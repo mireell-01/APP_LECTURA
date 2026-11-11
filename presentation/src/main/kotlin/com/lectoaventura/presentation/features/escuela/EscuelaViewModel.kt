@@ -160,6 +160,14 @@ class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() 
         }
     }
 
+    /** RF-075: pide un borrador de comentario; solo rellena el campo, la docente decide qué guardar. */
+    fun sugerirComentario(respuestaId: String, onTexto: (String) -> Unit) {
+        executor.execute {
+            val r = runCatching { repository.borradorRetroalimentacion(respuestaId) }
+            main.post { if (!destroyed) r.onSuccess { if (it.isNotBlank()) onTexto(it) }.onFailure { estado = estado.copy(error = mensaje(it)) } }
+        }
+    }
+
     fun valorar(respuestaId: String, nivel: Int, comentario: String, aulaId: String) = operar { current ->
         repository.valorar(respuestaId, nivel, comentario)
         val pending = repository.pendientes(aulaId)
