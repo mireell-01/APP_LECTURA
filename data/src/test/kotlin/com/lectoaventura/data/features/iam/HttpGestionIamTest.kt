@@ -36,11 +36,16 @@ class HttpGestionIamTest {
         assertEquals(0, s.requestCount)
         s.enqueue(login()); s.enqueue(MockResponse().setBody("[]"))
         s.enqueue(MockResponse().setBody("""[{"id":"$id","tipo":"PARENTAL","versionPolitica":"1","revocado":false}]"""))
+        s.enqueue(MockResponse().setBody("""{"perfiles":[]}"""))
         r.entrar("a@b.pe", "password", ""); s.takeRequest()
         val result = assertIs<ResultadoIam.Correcto>(r.ejecutar(SolicitudIam.Consultar))
         assertTrue(result.datos.perfiles!!.isEmpty()); assertEquals(id, result.datos.consentimientos!!.single().id)
-        assertEquals("Bearer acceso", s.takeRequest().getHeader("Authorization"))
-        assertEquals("/api/v1/consentimientos", s.takeRequest().path)
+        val perfiles = s.takeRequest(); assertEquals("GET", perfiles.method)
+        assertEquals("Bearer acceso", perfiles.getHeader("Authorization"))
+        val consentimientos = s.takeRequest(); assertEquals("/api/v1/consentimientos", consentimientos.path)
+        assertEquals("Bearer acceso", consentimientos.getHeader("Authorization"))
+        val progreso = s.takeRequest(); assertEquals("/api/v1/yo/familia/perfiles-progreso", progreso.path)
+        assertEquals("Bearer acceso", progreso.getHeader("Authorization"))
     }
     @Test fun `renovacion rota cookie y logout elimina toda la sesion`() = server { s, r ->
         s.enqueue(login()); s.enqueue(login("nuevo", "b".repeat(64))); s.enqueue(MockResponse().setResponseCode(204))

@@ -1,0 +1,208 @@
+package com.lectoaventura.presentation.features.escuela
+
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import com.lectoaventura.domain.features.escuela.*
+import java.util.UUID
+import java.time.Instant
+import java.time.temporal.ChronoUnit
+import java.util.concurrent.Executors
+
+class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() {
+    private val executor = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private var generation = 0
+    private var destroyed = false
+    var estado by mutableStateOf(EstadoEscuela())
+        private set
+
+    fun cargar() {
+        val current = ++generation
+        estado = EstadoEscuela(cargando = true)
+        executor.execute {
+            val result = runCatching { val context = repository.contexto(); Triple(context, repository.listar(), Unit) }
+            main.post {
+                if (!destroyed && generation == current) estado = result.fold(
+                    { EstadoEscuela(aulas = it.second, instituciones = it.first.first, consentimientos = it.first.second) },
+                    { EstadoEscuela(error = mensaje(it)) },
+                )
+            }
+        }
+    }
+
+    fun detalle(id: String) = operar { current ->
+        val detail = repository.detalle(id)
+        val pending = repository.pendientes(id)
+        val missions = repository.misionesDisponibles(id)
+        current.copy(
+            estudiantes = detail.first,
+            rubrica = detail.second,
+            asignaciones = detail.third,
+            misionesAsignables = missions,
+            respuestas = pending.first,
+            detalleEstudiante = null,
+            informeImportacion = null,
+            mensaje = null,
+        )
+    }
+
+    fun historialEstudiante(aulaId: String, estudianteId: String) = operar { current ->
+        current.copy(
+            detalleEstudiante = repository.historialEstudiante(aulaId, estudianteId),
+            mensaje = null,
+        )
+    }
+
+    fun crearAula(institucion: InstitucionDocente?, consentimiento: ConsentimientoInstitucional?, nombre: String, grado: Int, anio: Int) {
+        if (institucion == null || consentimiento == null) { estado = estado.copy(error = "Tu cuenta aún no tiene institución y autorización vigentes vinculadas."); return }
+        val id = UUID.randomUUID().toString()
+        operar { current ->
+            val code = repository.crear(NuevaAula(id, institucion.id, consentimiento.id, nombre, grado, anio))
+            val aulas = repository.listar()
+            current.copy(aulas = aulas, mensaje = "Aula creada. Código: $code", error = null)
+        }
+    }
+
+    fun matricular(aulaId: String, alias: String, nacimiento: Int, mes: Int, pin: String) {
+        if (alias.isBlank() || pin.length != 4) { estado = estado.copy(error = "Completa el alias y un PIN de cuatro dígitos."); return }
+        operar { current ->
+            val aula = current.aulas.firstOrNull { it.id == aulaId }
+                ?: error("Actualiza las aulas antes de matricular estudiantes.")
+            repository.matricular(
+                aulaId,
+                NuevoEstudianteAula(UUID.randomUUID().toString(), alias.trim(), nacimiento, mes, "BUHO", pin),
+            )
+            val refreshedClassrooms = runCatching { repository.listar() }.getOrNull()
+            val refreshedStudents = runCatching { repository.detalle(aulaId).first }.getOrNull()
+            current.copy(
+                aulas = refreshedClassrooms ?: current.aulas,
+                estudiantes = refreshedStudents ?: current.estudiantes,
+                tarjetasAcceso = current.tarjetasAcceso + TarjetaAccesoDocente(alias.trim(), "BUHO", aula.codigo, aula.nombre, pin),
+                mensaje = if (refreshedStudents != null)
+                    "Estudiante matriculado. Su tarjeta de acceso está lista para imprimir."
+                else
+                    "Estudiante matriculado y tarjeta lista. Actualiza el aula para ver la lista.",
+                error = null,
+            )
+        }
+    }
+
+    fun limpiarTarjetasAcceso() {
+        estado = estado.copy(tarjetasAcceso = emptyList())
+    }
+
+    fun importarCsv(aulaId: String, contenido: String) = operar { current ->
+        val aula = current.aulas.firstOrNull { it.id == aulaId }
+            ?: error("Actualiza las aulas antes de importar estudiantes.")
+        val result = repository.importarCsv(aulaId, contenido)
+        val refreshedClassrooms = runCatching { repository.listar() }.getOrNull()
+        val refreshedStudents = runCatching { repository.detalle(aulaId).first }.getOrNull()
+        current.copy(
+            aulas = refreshedClassrooms ?: current.aulas,
+            estudiantes = refreshedStudents ?: current.estudiantes,
+            tarjetasAcceso = current.tarjetasAcceso + result.credenciales.map {
+                TarjetaAccesoDocente(it.alias, it.avatarCodigo, aula.codigo, aula.nombre, it.pin)
+            },
+            informeImportacion = InformeImportacionCsv(result.credenciales.size, result.rechazadas),
+            mensaje = if (refreshedStudents != null)
+                "Importación lista: ${result.credenciales.size} estudiantes matriculados y ${result.rechazadas.size} filas rechazadas."
+            else
+                "Importación lista y tarjetas conservadas. Actualiza el aula para ver a los estudiantes.",
+            error = null,
+        )
+    }
+
+    fun asignar(aulaId: String, versionId: String, titulo: String, estudiantes: List<String>) {
+        if (estudiantes.isEmpty()) {
+            estado = estado.copy(error = "Selecciona al menos un estudiante.")
+            return
+        }
+        val limite = Instant.now().plus(7, ChronoUnit.DAYS).toString()
+        operar { current ->
+            repository.asignar(
+                aulaId,
+                NuevaAsignacion(UUID.randomUUID().toString(), versionId, titulo, limite, estudiantes),
+            )
+            val aulas = repository.listar()
+            val detail = repository.detalle(aulaId)
+            current.copy(
+                aulas = aulas,
+                asignaciones = detail.third,
+                mensaje = "Lectura asignada por siete días.",
+                error = null,
+            )
+        }
+    }
+
+    fun asignarMision(aulaId: String, misionId: String, titulo: String, estudiantes: List<String>) {
+        if (estudiantes.isEmpty()) {
+            estado = estado.copy(error = "Selecciona al menos un estudiante.")
+            return
+        }
+        val limite = Instant.now().plus(7, ChronoUnit.DAYS).toString()
+        operar { current ->
+            repository.asignar(
+                aulaId,
+                NuevaAsignacion(UUID.randomUUID().toString(), null, titulo, limite, estudiantes, misionId),
+            )
+            val aulas = repository.listar()
+            val detail = repository.detalle(aulaId)
+            current.copy(
+                aulas = aulas,
+                asignaciones = detail.third,
+                mensaje = "Misión asignada por siete días.",
+                error = null,
+            )
+        }
+    }
+
+    fun valorar(respuestaId: String, nivel: Int, comentario: String, aulaId: String) = operar { current ->
+        repository.valorar(respuestaId, nivel, comentario)
+        val pending = repository.pendientes(aulaId)
+        val data = repository.detalle(aulaId)
+        current.copy(
+            estudiantes = data.first,
+            rubrica = data.second,
+            asignaciones = data.third,
+            respuestas = pending.first,
+            mensaje = "Respuesta valorada; el progreso del estudiante se actualizó.",
+            error = null,
+        )
+    }
+
+    private fun operar(block: (EstadoEscuela) -> EstadoEscuela) {
+        if (destroyed || estado.cargando) return
+        val current = generation
+        val previous = estado
+        estado = previous.copy(cargando = true, error = null, mensaje = null)
+        executor.execute {
+            val result = runCatching { block(previous) }
+            main.post {
+                if (!destroyed && generation == current) {
+                    estado = result.fold(
+                        { it.copy(cargando = false) },
+                        { previous.copy(cargando = false, error = mensaje(it)) },
+                    )
+                }
+            }
+        }
+    }
+    private fun mensaje(t: Throwable) =
+        t.message ?: "No pudimos completar la operación. Comprueba la conexión."
+
+    fun limpiarSesion() {
+        generation++
+        estado = EstadoEscuela()
+    }
+
+    override fun onCleared() {
+        destroyed = true
+        generation++
+        main.removeCallbacksAndMessages(null)
+        executor.shutdownNow()
+    }
+}

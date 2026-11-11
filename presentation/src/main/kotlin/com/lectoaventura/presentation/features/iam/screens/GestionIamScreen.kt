@@ -167,7 +167,7 @@ fun FormularioIamScreen(formulario: FormularioIam, rol: RolAdulto, estado: Estad
 
 @Composable
 fun PanelIamScreen(sesion: SesionAdulto, estado: EstadoGestionIam, onEnviar: (SolicitudIam) -> Unit,
-    onLimpiar: () -> Unit, onSalir: () -> Unit) {
+    onLimpiar: () -> Unit, panelAsistente: @Composable () -> Unit = {}, onSalir: () -> Unit) {
     var formulario by remember { mutableStateOf<FormularioIam?>(null) }
     var perfil by remember { mutableStateOf<PerfilGestionIam?>(null) }
     var rol by remember(sesion.usuarioId) { mutableStateOf(sesion.roles.first()) }
@@ -205,12 +205,43 @@ fun PanelIamScreen(sesion: SesionAdulto, estado: EstadoGestionIam, onEnviar: (So
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("${avatarEstudiante(p.avatar)} ${p.alias}", style = MaterialTheme.typography.titleMedium)
                     Text(if (p.estado == "ACTIVO") "Perfil activo" else "Perfil suspendido")
+                    if (rol == RolAdulto.FAMILIAR && p.estado == "ACTIVO") {
+                        val progreso = estado.progresosFamiliares.firstOrNull { it.id == p.id }
+                        Text("Avance lector", style = MaterialTheme.typography.titleSmall)
+                        if (progreso == null) {
+                            Text("El avance estará disponible cuando el perfil tenga actividad.")
+                        } else {
+                            Text("${progreso.lecturasCompletadas} cuentos terminados")
+                            val minutosLectura = (progreso.tiempoLectura7DiasSegundos + 30) / 60
+                            Text("Tiempo estimado en los últimos 7 días: $minutosLectura min")
+                            Text("Se calcula entre abrir y terminar cuentos y puede incluir pausas.", style = MaterialTheme.typography.bodySmall)
+                            progreso.habilidades.forEach { habilidad ->
+                                Text("${habilidad.nombre} · ${habilidad.valor.toInt()}%")
+                                LinearProgressIndicator(
+                                    progress = { (habilidad.valor / 100.0).toFloat() },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            if (progreso.recomendacionesAcompanamiento.isNotEmpty()) {
+                                Text("Ideas para acompañar en casa", style = MaterialTheme.typography.titleSmall)
+                                progreso.recomendacionesAcompanamiento.forEach { recomendacion ->
+                                    Card(Modifier.fillMaxWidth()) {
+                                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Text(recomendacion.habilidad, style = MaterialTheme.typography.labelLarge)
+                                            Text(recomendacion.consejo)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     TextButton(onClick = { perfil = p; abrir(FormularioIam.PIN) }, enabled = !estado.cargando) { Text("Cambiar PIN") }
                     TextButton(onClick = { confirmar = SolicitudIam.Exportar(p.id) }, enabled = !estado.cargando) { Text("Solicitar mis datos") }
                     TextButton(onClick = { confirmar = SolicitudIam.Eliminar(p.id) }, enabled = !estado.cargando) { Text("Solicitar eliminación") }
                 }
             } }
             Button(onClick = { abrir(FormularioIam.PERFIL) }, enabled = !estado.cargando && estado.consentimientos.any { !it.revocado }) { Text("Crear perfil") }
+            if (rol == RolAdulto.FAMILIAR) panelAsistente()
             Text("Consentimientos", style = MaterialTheme.typography.titleLarge)
             if (estado.consentimientos.isEmpty()) Text("Registra una autorización antes de crear perfiles.")
             estado.consentimientos.forEach { c -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) {

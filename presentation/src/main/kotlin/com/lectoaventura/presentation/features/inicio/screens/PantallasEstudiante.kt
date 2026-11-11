@@ -1,0 +1,349 @@
+package com.lectoaventura.presentation.features.inicio.screens
+
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.lectoaventura.domain.features.progreso.AVATARES_ESTUDIANTE
+import com.lectoaventura.domain.features.progreso.PasaporteLector
+import com.lectoaventura.presentation.R
+import com.lectoaventura.presentation.components.flotando
+import com.lectoaventura.presentation.features.iam.screens.avatarEstudiante
+
+private val Tinta = Color(0xFF210951)
+private val Morado = Color(0xFF6428F5)
+private val Suave = Color(0xFF8065B0)
+private val Oro = Color(0xFFFFD447)
+private val Verde = Color(0xFF16A34A)
+private val Borde = Color(0xFFE2D6FF)
+internal val FondoMorado = Brush.verticalGradient(listOf(Color(0xFF8A5CFF), Color(0xFF5B2EEA), Color(0xFF7A4DFF)))
+
+/** Nubes y destellos suaves del fondo morado, como en la referencia de diseño. */
+@Composable
+internal fun FondoDecorado(modifier: Modifier) {
+    Canvas(modifier) {
+        drawCircle(Color.White.copy(alpha = .10f), size.width * .22f, Offset(size.width * .95f, size.height * .12f))
+        drawCircle(Color.White.copy(alpha = .08f), size.width * .16f, Offset(size.width * .05f, size.height * .85f))
+        drawCircle(Color(0xFFAAD9FF).copy(alpha = .16f), size.width * .12f, Offset(size.width * .78f, size.height * .92f))
+    }
+}
+
+/** Cabecera morada con ilustración, título y subtítulo; con flecha de regreso si corresponde. */
+@Composable
+internal fun CabeceraMagica(titulo: String, subtitulo: String, @DrawableRes arte: Int? = null, emoji: String? = null, onVolver: (() -> Unit)? = null) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)).background(FondoMorado)) {
+        FondoDecorado(Modifier.matchParentSize())
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("✦", color = Oro, fontSize = 22.sp)
+                if (arte != null) Image(painterResource(arte), contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.height(84.dp).widthIn(max = 150.dp))
+                else if (emoji != null) Text(emoji, fontSize = 60.sp)
+                Text("✦", color = Oro, fontSize = 22.sp)
+            }
+            Text(titulo, color = Color.White, fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
+            Text(subtitulo, color = Color.White.copy(alpha = .92f), fontSize = 15.sp, textAlign = TextAlign.Center)
+        }
+        if (onVolver != null) BotonCirculoVolver(onVolver, Modifier.align(Alignment.TopStart).padding(12.dp))
+    }
+}
+
+@Composable
+internal fun BotonCirculoVolver(onVolver: () -> Unit, modifier: Modifier = Modifier) {
+    Box(modifier.size(44.dp).shadow(3.dp, CircleShape).clip(CircleShape).background(Color.White.copy(alpha = .92f))
+        .clickable(role = Role.Button, onClick = onVolver).semantics { contentDescription = "Volver" }, contentAlignment = Alignment.Center) {
+        Text("‹", color = Morado, fontSize = 30.sp, fontWeight = FontWeight.Black, modifier = Modifier.offset(y = (-2).dp))
+    }
+}
+
+/** Avatar del estudiante: un círculo dorado con su animal o personaje elegido. */
+@Composable
+internal fun AvatarCirculo(codigo: String?, tamano: Dp, modifier: Modifier = Modifier) {
+    Box(modifier.size(tamano).shadow(6.dp, CircleShape).clip(CircleShape)
+        .background(Brush.radialGradient(listOf(Color(0xFFFFF6C8), Color(0xFFFFD447))))
+        .border(3.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+        Text(avatarEstudiante(codigo ?: "BUHO"), fontSize = (tamano.value * .5f).sp)
+    }
+}
+
+/** Saludo del inicio con avatar, nombre en dorado e ilustración de lectura. */
+@Composable
+internal fun CabeceraSaludo(nombre: String, avatarCodigo: String?, onPerfil: () -> Unit, onReto: () -> Unit) {
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp)).background(FondoMorado)) {
+        FondoDecorado(Modifier.matchParentSize())
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 18.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                AvatarCirculo(avatarCodigo, 76.dp, Modifier.clickable(role = Role.Button, onClick = onPerfil).semantics { contentDescription = "Abrir mi perfil" })
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Hola,", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, lineHeight = 26.sp)
+                    Text(nombre, color = Oro, fontSize = 30.sp, fontWeight = FontWeight.Black, lineHeight = 32.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("✦  ¡Vamos a explorar!", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.border(1.5.dp, Color(0xFFB79BFF), CircleShape).background(Color.White.copy(alpha = .12f), CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 6.dp))
+                }
+                Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = .16f))
+                    .clickable(role = Role.Button, onClick = onReto).semantics { contentDescription = "Ver mi reto del día" }, contentAlignment = Alignment.Center) {
+                    Text("🔔", fontSize = 22.sp)
+                }
+            }
+            Image(painterResource(R.drawable.ilu_hero_buho), contentDescription = "El búho lector lee un libro mágico",
+                contentScale = ContentScale.Fit, modifier = Modifier.fillMaxWidth().heightIn(max = 250.dp).padding(top = 6.dp).flotando())
+        }
+    }
+}
+
+/** Tarjeta blanca de menú con ilustración, título, detalle y flecha. */
+@Composable
+internal fun TarjetaMenu(titulo: String, detalle: String, onClick: () -> Unit, arte: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(Color.White)
+        .border(2.dp, Color(0xFFEDE6FF), RoundedCornerShape(26.dp)).clickable(role = Role.Button, onClick = onClick).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(Modifier.size(70.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFFF3EEFF)), contentAlignment = Alignment.Center) { arte() }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(titulo, color = Tinta, fontSize = 20.sp, fontWeight = FontWeight.Black, lineHeight = 23.sp)
+            Text(detalle, color = Tinta.copy(alpha = .75f), fontSize = 14.sp, lineHeight = 18.sp)
+        }
+        Text("›", color = Morado, fontSize = 32.sp, fontWeight = FontWeight.Black)
+    }
+}
+
+@Composable
+internal fun ArteImagen(@DrawableRes arte: Int, modifier: Modifier = Modifier.fillMaxSize()) {
+    Image(painterResource(arte), contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
+}
+
+/** Reto del día en el inicio: imagen, título y botón amarillo para jugarlo. */
+@Composable
+internal fun TarjetaRetoInicio(titulo: String?, completado: Boolean, onAbrir: () -> Unit) {
+    Column(Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(Color.White)
+        .border(2.dp, Color(0xFFEDE6FF), RoundedCornerShape(26.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("🎯  Reto del día", color = Tinta, fontSize = 21.sp, fontWeight = FontWeight.Black)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            ArteImagen(R.drawable.ilu_mini_rio, Modifier.size(width = 110.dp, height = 82.dp).clip(RoundedCornerShape(16.dp)))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(titulo ?: "Una pregunta corta para practicar", color = Tinta, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Box(Modifier.shadow(3.dp, CircleShape).clip(CircleShape).background(if (completado) Color(0xFFDDF7E6) else Oro)
+                    .clickable(role = Role.Button, onClick = onAbrir).padding(horizontal = 16.dp, vertical = 9.dp)) {
+                    Text(if (completado) "✅ ¡Completado!" else "¡Jugar ahora! ›", color = Tinta, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                }
+            }
+        }
+    }
+}
+
+/** Etiqueta de estado tipo píldora: completado, disponible o bloqueado. */
+@Composable
+internal fun PildoraEstado(estado: String?) {
+    val (texto, fondo, color) = when (estado) {
+        "COMPLETADO" -> Triple("✓ Completado", Color(0xFFDDF7E6), Verde)
+        "DISPONIBLE" -> Triple("✓ Disponible", Color(0xFFDDEBFF), Color(0xFF1D5FD1))
+        else -> Triple("🔒 Bloqueado", Color(0xFFEDEAF3), Suave)
+    }
+    Text(texto, color = color, fontWeight = FontWeight.Black, fontSize = 14.sp,
+        modifier = Modifier.shadow(2.dp, CircleShape).clip(CircleShape).background(fondo).padding(horizontal = 14.dp, vertical = 6.dp))
+}
+
+@Composable
+internal fun BarraAvance(valor: Float, modifier: Modifier = Modifier, alto: Dp = 10.dp, color: Color = Verde) {
+    Box(modifier.fillMaxWidth().height(alto).clip(CircleShape).background(Color(0xFFE7E1F5))) {
+        Box(Modifier.fillMaxWidth(valor.coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape)
+            .background(Brush.horizontalGradient(listOf(color.copy(alpha = .75f), color))))
+    }
+}
+
+/** Ilustración de cada mundo, tomada de la referencia de diseño o del arte ya incluido. */
+@Composable
+internal fun ArteMundo(orden: Int, modifier: Modifier = Modifier.fillMaxSize()) {
+    when (orden) {
+        1 -> ArteImagen(R.drawable.ilu_mundo_1, modifier)
+        2 -> ArteImagen(R.drawable.ilu_mundo_2, modifier)
+        3 -> ArteImagen(R.drawable.ilu_mundo_3, modifier)
+        4 -> ArteImagen(R.drawable.ilu_mundo_4, modifier)
+        else -> ArteImagen(R.drawable.ilu_mundo_5, modifier)
+    }
+}
+
+/** Tarjeta de un mundo en la lista: ilustración, nombre, estado y avance. */
+@Composable
+internal fun TarjetaMundo(orden: Int, nombre: String, estado: String?, total: Int, leidos: Int, onClick: () -> Unit) {
+    val abierto = estado == "DISPONIBLE" || estado == "COMPLETADO"
+    Row(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp))
+        .background(Brush.horizontalGradient(if (abierto) listOf(Color(0xFFE3F4FF), Color(0xFFF7FBFF)) else listOf(Color(0xFFF1EEF7), Color(0xFFF9F8FC))))
+        .border(2.dp, Color.White, RoundedCornerShape(28.dp)).clickable(role = Role.Button, onClick = onClick).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(98.dp).clip(RoundedCornerShape(22.dp)).background(Color.White)) {
+            ArteMundo(orden)
+            if (!abierto) Box(Modifier.matchParentSize().background(Color.White.copy(alpha = .35f)))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Mundo $orden", color = Tinta, fontSize = 19.sp, fontWeight = FontWeight.Black, lineHeight = 21.sp)
+            Text(nombre, color = Tinta, fontSize = 21.sp, fontWeight = FontWeight.Black, lineHeight = 23.sp)
+            PildoraEstado(estado)
+            BarraAvance(if (total == 0) 0f else leidos.toFloat() / total, alto = 8.dp)
+            Text("📖 $leidos de $total cuentos leídos", color = Suave, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
+        Box(Modifier.size(38.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+            Text("›", color = Morado, fontSize = 28.sp, fontWeight = FontWeight.Black, modifier = Modifier.offset(y = (-2).dp))
+        }
+    }
+}
+
+/** Cabecera del mundo abierto: paisaje, ilustración del mundo y cartel con su nombre. */
+@Composable
+internal fun CabeceraMundo(orden: Int, nombre: String, onVolver: () -> Unit) {
+    Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))) {
+        ArteImagen(R.drawable.ilu_paisaje)
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x33000000)))))
+        BotonCirculoVolver(onVolver, Modifier.align(Alignment.TopStart).padding(12.dp))
+        Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.flotando(6f, 1500).size(86.dp).shadow(8.dp, CircleShape).clip(CircleShape).background(Color.White).border(4.dp, Oro, CircleShape)) {
+                ArteMundo(orden, Modifier.fillMaxSize().clip(CircleShape))
+            }
+            Text("Mundo $orden · $nombre", color = Color(0xFF4A2A0A), fontSize = 22.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center,
+                modifier = Modifier.offset(y = (-8).dp).shadow(6.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp))
+                    .background(Brush.verticalGradient(listOf(Color(0xFFFFE7B8), Color(0xFFF2C178))))
+                    .border(2.dp, Color(0xFFC98A3C), RoundedCornerShape(16.dp)).padding(horizontal = 18.dp, vertical = 8.dp))
+        }
+    }
+}
+
+/** Fila de un cuento dentro del mundo: imagen, título, marca de leído y flecha. */
+@Composable
+internal fun FilaCuento(titulo: String, abierta: Boolean, leido: Boolean, indice: Int, portada: String?, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().shadow(3.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp)).background(if (abierta) Color.White else Color(0xFFF4F2F9))
+        .border(2.dp, Color(0xFFEDE6FF), RoundedCornerShape(22.dp)).clickable(enabled = abierta, role = Role.Button, onClick = onClick).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val miniatura = Modifier.size(width = 86.dp, height = 66.dp).clip(RoundedCornerShape(14.dp))
+        if (portada != null) RemoteLibraryImage(portada, "Portada: $titulo", miniatura)
+        else ArteImagen(listOf(R.drawable.ilu_mini_arbol, R.drawable.ilu_mini_faro, R.drawable.ilu_mini_rio)[indice % 3], miniatura)
+        Text(titulo, color = if (abierta) Tinta else Suave, fontSize = 17.sp, fontWeight = FontWeight.Black, lineHeight = 21.sp, modifier = Modifier.weight(1f))
+        when {
+            leido -> Box(Modifier.size(30.dp).clip(CircleShape).background(Verde), contentAlignment = Alignment.Center) { Text("✓", color = Color.White, fontWeight = FontWeight.Black) }
+            !abierta -> Text("🔒", fontSize = 20.sp)
+        }
+        if (abierta) Text("›", color = Morado, fontSize = 28.sp, fontWeight = FontWeight.Black)
+    }
+}
+
+/** Nivel lector con escudo, puntos y barra hacia el siguiente nivel. */
+@Composable
+internal fun TarjetaNivel(p: PasaporteLector) {
+    Column(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).background(Color.White)
+        .border(2.dp, Color(0xFFEDE6FF), RoundedCornerShape(28.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Box(Modifier.size(64.dp).clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 32.dp, bottomEnd = 32.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF9AA6C4), Color(0xFF4F5D80)))).border(3.dp, Color(0xFFD7DEEE),
+                    RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 32.dp, bottomEnd = 32.dp)), contentAlignment = Alignment.Center) {
+                Text("${p.nivelLector}", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Nivel lector ${p.nivelLector}", color = Tinta, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                Text("${p.puntos} puntos de ${p.puntosSiguienteNivel}", color = Tinta, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        BarraAvance(if (p.puntosSiguienteNivel == 0) 0f else p.puntos.toFloat() / p.puntosSiguienteNivel, alto = 14.dp, color = Morado)
+    }
+}
+
+/** Cuadros pequeños de racha, mundos e insignias. */
+@Composable
+internal fun CuadrosLogros(p: PasaporteLector) {
+    val datos = listOf(
+        Triple("📅", "Racha actual", "${p.diasRacha} ${if (p.diasRacha == 1) "día" else "días"}"),
+        Triple("🏆", "Mejor racha", "${p.mejorRacha} ${if (p.mejorRacha == 1) "día" else "días"}"),
+        Triple("📚", "Mundos completados", "${p.mundosCompletados.size}"),
+        Triple("🏅", "Insignias", "${p.insignias.size}"),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        datos.chunked(2).forEach { fila ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                fila.forEach { (emoji, titulo, valor) ->
+                    Row(Modifier.weight(1f).heightIn(min = 78.dp).shadow(3.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
+                        .background(Color.White).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(emoji, fontSize = 30.sp)
+                        Column {
+                            Text(titulo, color = Tinta, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 15.sp)
+                            Text(valor, color = Tinta, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Botón principal morado en forma de píldora. */
+@Composable
+internal fun BotonPildora(texto: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).shadow(if (enabled) 5.dp else 0.dp, CircleShape).clip(CircleShape)
+        .background(Brush.verticalGradient(listOf(Color(0xFF9E60FF), Color(0xFF6324F5), Color(0xFF4B13DE))))
+        .border(2.dp, Color(0xFFBC96FF), CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(12.dp),
+        contentAlignment = Alignment.Center) {
+        Text(texto, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
+    }
+}
+
+/** Selector de avatar: el niño toca un personaje y queda guardado en su perfil. */
+@Composable
+internal fun SelectorAvatar(actual: String?, guardando: String?, error: String?, onElegir: (String) -> Unit) {
+    Column(Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(Color.White)
+        .border(2.dp, Color(0xFFEDE6FF), RoundedCornerShape(26.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("🎨 Elige tu avatar", color = Tinta, fontSize = 21.sp, fontWeight = FontWeight.Black)
+        Text("Toca el personaje que más te guste.", color = Suave, fontSize = 14.sp)
+        AVATARES_ESTUDIANTE.chunked(4).forEach { fila ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                fila.forEach { codigo ->
+                    val elegido = actual == codigo
+                    Box(Modifier.weight(1f).aspectRatio(1f).clip(CircleShape)
+                        .background(if (elegido) Brush.radialGradient(listOf(Color(0xFFFFF6C8), Oro)) else Brush.radialGradient(listOf(Color(0xFFF6F2FF), Color(0xFFE8DEFF))))
+                        .border(if (elegido) 4.dp else 0.dp, Morado, CircleShape)
+                        .clickable(enabled = guardando == null, role = Role.RadioButton) { onElegir(codigo) }
+                        .semantics { contentDescription = "Avatar ${codigo.lowercase()}" }, contentAlignment = Alignment.Center) {
+                        if (guardando == codigo) CircularProgressIndicator(Modifier.size(28.dp), color = Morado, strokeWidth = 3.dp)
+                        else Text(avatarEstudiante(codigo), fontSize = 34.sp)
+                    }
+                }
+            }
+        }
+        error?.let { Text("⚠️ $it", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) }
+    }
+}
+
+/** Tarjeta blanca simple para avisos dentro de las pestañas del estudiante. */
+@Composable
+internal fun TarjetaAviso(titulo: String, texto: String, contenido: @Composable ColumnScope.() -> Unit = {}) {
+    Surface(shape = RoundedCornerShape(24.dp), color = Color.White, border = BorderStroke(2.dp, Borde), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(titulo, color = Tinta, fontSize = 20.sp, fontWeight = FontWeight.Black)
+            Text(texto, color = Suave, fontSize = 14.sp)
+            contenido()
+        }
+    }
+}

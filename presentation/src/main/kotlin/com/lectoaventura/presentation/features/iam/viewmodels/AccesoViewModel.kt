@@ -206,6 +206,7 @@ class AccesoViewModel(private val repository: AccesoAdultoRepository, gestionRep
                             completadas = gestion.completadas + 1, error = false,
                             perfiles = consulta.perfiles ?: gestion.perfiles,
                             consentimientos = consulta.consentimientos ?: gestion.consentimientos,
+                            progresosFamiliares = consulta.progresosFamiliares ?: gestion.progresosFamiliares,
                             secretoMfa = datos.secretoMfa,
                             solicitudes = datos.solicitudes ?: gestion.solicitudes,
                             codigosRecuperacion = datos.codigosRecuperacion)

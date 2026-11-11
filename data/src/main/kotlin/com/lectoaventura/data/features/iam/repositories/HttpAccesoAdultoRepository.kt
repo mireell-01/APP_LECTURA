@@ -13,6 +13,7 @@ class HttpAccesoAdultoRepository(
     @Volatile private var accessToken: String? = null
     @Volatile private var refreshCookie: String? = null
     private val gestion = HttpGestionIamRepository(baseUrl, { accessToken }, dispositivo ?: DispositivoFamiliarEnMemoria())
+    @Synchronized fun tokenParaGestion(): String? = accessToken
     override fun ejecutar(solicitud: SolicitudIam): ResultadoIam = gestion.ejecutar(solicitud)
 
     override fun entrar(correo: String, contrasena: String, codigoMfa: String): ResultadoAcceso {

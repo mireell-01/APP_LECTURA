@@ -1,7 +1,19 @@
 package com.lectoaventura.domain.features.iam
 
+import com.lectoaventura.domain.features.progreso.HabilidadLector
+
 data class ConsentimientoIam(val id: String, val tipo: String, val version: String, val revocado: Boolean)
 data class PerfilGestionIam(val id: String, val alias: String, val avatar: String, val estado: String)
+data class RecomendacionAcompanamientoFamiliar(val codigo: String, val habilidad: String, val consejo: String)
+data class ProgresoPerfilFamiliar(
+    val id: String,
+    val alias: String,
+    val avatar: String,
+    val habilidades: List<HabilidadLector>,
+    val lecturasCompletadas: Int,
+    val tiempoLectura7DiasSegundos: Long = 0,
+    val recomendacionesAcompanamiento: List<RecomendacionAcompanamientoFamiliar> = emptyList(),
+)
 data class SolicitudDatosIam(val id: String, val tipo: String, val estado: String, val jsonUrl: String? = null, val pdfUrl: String? = null)
 
 sealed interface SolicitudIam {
@@ -28,6 +40,7 @@ sealed interface SolicitudIam {
 data class DatosIam(
     val mensaje: String = "",
     val perfiles: List<PerfilGestionIam>? = null,
+    val progresosFamiliares: List<ProgresoPerfilFamiliar>? = null,
     val consentimientos: List<ConsentimientoIam>? = null,
     val secretoMfa: String? = null,
     val codigosRecuperacion: List<String>? = null,
