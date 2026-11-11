@@ -1,5 +1,6 @@
 package com.lectoaventura.presentation.features.progreso
 
+import com.lectoaventura.presentation.components.tituloVisible
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -51,7 +52,7 @@ fun PerfilLectorPanel(estado: EstadoProgreso, onActualizar: () -> Unit, onLeer: 
     perfil.recomendaciones.forEach { recommendation ->
         Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFFE8DDFF), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(recommendation.titulo, fontSize = 21.sp, fontWeight = FontWeight.Bold, color = ink)
+                Text(tituloVisible(recommendation.titulo), fontSize = 21.sp, fontWeight = FontWeight.Bold, color = ink)
                 Text(recommendation.motivo, color = ink)
                 Button(onClick = { onLeer(recommendation.versionId) }, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Leer este cuento") }
             }

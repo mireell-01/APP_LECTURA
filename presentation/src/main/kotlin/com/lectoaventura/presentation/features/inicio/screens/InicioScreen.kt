@@ -1,6 +1,12 @@
 package com.lectoaventura.presentation.features.inicio.screens
 
 import com.lectoaventura.presentation.components.OpcionRespuesta
+import com.lectoaventura.presentation.components.esFixtureTecnico
+import com.lectoaventura.presentation.components.BuhoAnimado
+import com.lectoaventura.presentation.components.Confeti
+import com.lectoaventura.presentation.components.SonidoAlMostrar
+import com.lectoaventura.presentation.components.entradaConRebote
+import com.lectoaventura.presentation.components.tituloVisible
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -37,6 +43,9 @@ import com.lectoaventura.domain.features.iam.PerfilEstudiante
 import com.lectoaventura.domain.features.iam.AventuraEducativa
 import com.lectoaventura.domain.features.iam.MapaAventura
 import com.lectoaventura.domain.features.iam.LecturaEducativa
+import com.lectoaventura.domain.features.iam.MundoEducativo
+import com.lectoaventura.domain.features.iam.EstadoMundoAventura
+import androidx.compose.ui.text.style.TextAlign
 import com.lectoaventura.domain.features.biblioteca.CuentoBiblioteca
 import com.lectoaventura.domain.features.biblioteca.EstadoBiblioteca
 import com.lectoaventura.presentation.features.iam.screens.avatarEstudiante
@@ -47,6 +56,7 @@ import com.lectoaventura.domain.features.progreso.EstadoReto
 import com.lectoaventura.domain.features.progreso.PasaporteLector
 import com.lectoaventura.domain.features.progreso.RetoDelDia
 import com.lectoaventura.presentation.features.progreso.PerfilLectorPanel
+import com.lectoaventura.presentation.R
 
 private val Ink = Color(0xFF210951)
 private val Violet = Color(0xFF6428F5)
@@ -91,6 +101,9 @@ fun InicioScreen(
     onResponderReto: (List<String>) -> Unit = {},
     diagnosticoPausado: Boolean = false,
     onReanudarDiagnostico: () -> Unit = {},
+    avatarGuardando: String? = null,
+    errorAvatar: String? = null,
+    onElegirAvatar: (String) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var aviso by rememberSaveable { mutableStateOf<String?>(null) }
@@ -105,32 +118,45 @@ fun InicioScreen(
         LecturaBiblioteca(cuentoAbierto, cargandoDetalleCuento, errorDetalleCuento, onCerrarCuento, onReintentarDetalle)
         return
     }
-    BackHandler(enabled = tab != 0) { tab = 0 }
+    var mundoAbiertoId by rememberSaveable { mutableStateOf<String?>(null) }
+    var verBiblioteca by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = tab != 0) {
+        when {
+            mundoAbiertoId != null -> mundoAbiertoId = null
+            verBiblioteca -> verBiblioteca = false
+            else -> tab = 0
+        }
+    }
+    val contenido = Modifier.fillMaxWidth().widthIn(max = 620.dp).padding(horizontal = 14.dp, vertical = 16.dp)
     Scaffold(modifier = modifier, containerColor = Paper, contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = { MagicNavigation(tab) { tab = it } }) { padding ->
-        key(tab) {
+        bottomBar = { MagicNavigation(tab) { tab = it; mundoAbiertoId = null; verBiblioteca = false } }) { padding ->
+        key(tab, mundoAbiertoId, verBiblioteca) {
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
-                MagicHeader(nombre = perfilEstudiante?.alias ?: "lector", avatarCodigo = perfilEstudiante?.avatarCodigo, onProfile = { tab = 3 }, onStars = { tab = 2 })
-                Column(Modifier.fillMaxWidth().widthIn(max = 620.dp).padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    if (tab == 2) {
-                        PageTitle("Mis grandes logros", "Tus puntos y avances guardados.")
-                        if (perfilEstudiante == null) InfoCard("Tu pasaporte", "Inicia sesión para guardar tus logros.") {}
-                        else {
-                            PasaportePanel(pasaporte, onActualizarPasaporte)
-                            RetoPanel(reto, onActualizarReto, onResponderReto)
-                        }
-                    } else when (tab) {
-                        0 -> {
-                            PageTitle("Tu aventura de lectura", "Explora los mundos disponibles.")
-                            if (diagnosticoPausado) InfoCard("Tu reto quedó guardado", "Puedes continuar el diagnóstico cuando estés listo.") {
+                when {
+                    tab == 0 -> {
+                        CabeceraSaludo(perfilEstudiante?.alias ?: "lector", perfilEstudiante?.avatarCodigo, onPerfil = { tab = 3 }, onReto = { tab = 2 })
+                        Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            if (diagnosticoPausado) TarjetaAviso("Tu reto quedó guardado", "Puedes continuar el diagnóstico cuando estés listo.") {
                                 MagicButton("Continuar diagnóstico  ➜", onClick = onReanudarDiagnostico)
                             }
-                            if (perfilEstudiante != null) MapaAventuraPanel(mapaAventura, cargandoMapaAventura, errorMapaAventura, onReintentarMapaAventura)
-                            ContenidoPublicado(aventura, mapaAventura, cargandoAventura, errorAventura, onReintentarAventura) { onAbrirCuento(it.versionId) }
+                            TarjetaMenu("Mis mundos", "Lee los cuentos y abre los 5 mundos.", { tab = 1 }) { ArteImagen(R.drawable.ilu_libro, Modifier.fillMaxSize().padding(4.dp)) }
+                            TarjetaMenu("Mi perfil", "Todos tenemos un lugar en esta aventura.", { tab = 3 }) {
+                                Text(avatarEstudiante(perfilEstudiante?.avatarCodigo ?: "BUHO"), fontSize = 40.sp)
+                            }
+                            val perfil = progreso.perfil
+                            TarjetaMenu("Mi progreso lector",
+                                if (perfil == null) "Mira tus cinco habilidades lectoras."
+                                else "${perfil.lecturasCompletadas} cuentos terminados\n${perfil.actividadesValoradas} actividades valoradas",
+                                { tab = 3 }) { Text("📊", fontSize = 40.sp) }
+                            TarjetaRetoInicio(reto.reto?.titulo?.let(::tituloVisible), reto.reto?.estado == "COMPLETADO") { tab = 2 }
+                            TarjetaMenu("Todos los cuentos", "Elige cualquier historia de la biblioteca.", { tab = 1; verBiblioteca = true }) {
+                                ArteImagen(R.drawable.ilu_mini_arbol)
+                            }
                         }
-                        1 -> {
-                            PageTitle("Un mundo de historias", "Elige un cuento para leer y explorar.")
+                    }
+                    tab == 1 && verBiblioteca -> {
+                        CabeceraMagica("Todos los cuentos", "Elige un cuento para leer y explorar.", R.drawable.ilu_libro, onVolver = { verBiblioteca = false })
+                        Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             BibliotecaScreen(
                                 cuentos = biblioteca.cuentos, cargando = biblioteca.cargando, error = biblioteca.error,
                                 edad = edadBiblioteca, dificultad = dificultadBiblioteca,
@@ -140,54 +166,62 @@ fun InicioScreen(
                                 onAbrir = { onAbrirCuento(it.versionId) },
                             )
                         }
-                        2 -> {
-                            PageTitle("Mis grandes logros", "Cada página es una nueva aventura.")
-                            InfoCard("¡Aquí brillarán tus estrellas!", if (perfilEstudiante == null) "Vincula tu perfil para guardar tu camino y descubrir tus logros." else "Tus lecturas, rachas y logros aparecerán aquí cuando esté listo el módulo de progreso.") {
-                                MagicButton("Volver al camino") { tab = 0 }
+                    }
+                    tab == 1 && mundoAbiertoId != null -> {
+                        val mundo = aventura.mundos.firstOrNull { it.id == mundoAbiertoId }
+                        if (mundo == null) CabeceraMagica("Mis mundos", "Este mundo ya no está disponible.", R.drawable.ilu_libro, onVolver = { mundoAbiertoId = null })
+                        else MundoDetalle(mundo, mapaAventura?.mundos?.firstOrNull { it.id == mundo.id }, biblioteca.cuentos, contenido,
+                            onVolver = { mundoAbiertoId = null }) { onAbrirCuento(it.versionId) }
+                    }
+                    tab == 1 -> {
+                        CabeceraMagica("Mis mundos", "Lee los cuentos de cada mundo para abrir el siguiente.", R.drawable.ilu_libro)
+                        Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            MapaMundos(aventura, mapaAventura, cargandoAventura, errorAventura, onReintentarAventura) { mundoAbiertoId = it }
+                            BotonPildora("📚 Ver todos los cuentos") { verBiblioteca = true }
+                        }
+                    }
+                    tab == 2 -> {
+                        CabeceraMagica("Mis grandes logros", "Tus puntos y avances guardados.", R.drawable.ilu_medalla)
+                        Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            if (perfilEstudiante == null) TarjetaAviso("Tu pasaporte", "Inicia sesión para guardar tus logros.")
+                            else {
+                                PasaportePanel(pasaporte, onActualizarPasaporte)
+                                RetoPanel(reto, onActualizarReto, onResponderReto)
+                                ArteImagen(R.drawable.ilu_trofeo, Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(26.dp)))
                             }
                         }
-                        else -> {
-                            PageTitle("Mi perfil", "Todos tenemos un lugar en esta aventura.")
-                            if (perfilEstudiante == null) {
-                                Text("No has iniciado sesión. Elige tu perfil para entrar.", fontSize = 13.sp, color = Muted)
-                            }
+                    }
+                    else -> {
+                        CabeceraMagica("Mi perfil", perfilEstudiante?.alias ?: "Todos tenemos un lugar en esta aventura.",
+                            emoji = avatarEstudiante(perfilEstudiante?.avatarCodigo ?: "BUHO"))
+                        Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             if (perfilEstudiante != null) {
+                                SelectorAvatar(perfilEstudiante.avatarCodigo, avatarGuardando, errorAvatar, onElegirAvatar)
                                 PerfilLectorPanel(progreso, onActualizarProgreso, onAbrirCuento)
-                                InfoCard(perfilEstudiante.alias, "Tu sesión de estudiante está iniciada.") {
-                                    Text("Puedes cerrar tu sesión con el botón de abajo.")
-                                }
                             } else {
-                            listOf(
-                                Triple("ESTUDIANTE", "Soy estudiante", "Descubre historias y reúne tus logros."),
-                                Triple("DOCENTE", "Soy docente", "Acompaña a tu aula en cada lectura."),
-                                Triple("FAMILIA", "Soy familiar", "Comparte la magia de leer en casa."),
-                            ).forEachIndexed { index, (tipo, title, description) ->
-                                Card(onClick = { onSeleccionar(tipo) }, shape = RoundedCornerShape(24.dp),
-                                    colors = CardDefaults.cardColors(containerColor = Color.White), border = BorderStroke(2.dp, Color(0xFFE2D6FF)),
-                                    modifier = Modifier.fillMaxWidth()) {
-                                    Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                        ReferenceArt(listOf(MagicArt.Profile, MagicArt.Book, MagicArt.Home)[index], Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)))
-                                        Column(Modifier.weight(1f)) {
-                                            Text(title, fontSize = 20.sp, fontWeight = FontWeight.Black)
-                                            Text(description, fontSize = 13.sp, color = Muted)
-                                        }
-                                        Text("›", color = Violet, fontSize = 28.sp)
+                                listOf(
+                                    Triple("ESTUDIANTE", "Soy estudiante", "Descubre historias y reúne tus logros."),
+                                    Triple("DOCENTE", "Soy docente", "Acompaña a tu aula en cada lectura."),
+                                    Triple("FAMILIA", "Soy familiar", "Comparte la magia de leer en casa."),
+                                ).forEachIndexed { index, (tipo, title, description) ->
+                                    TarjetaMenu(title, description, { onSeleccionar(tipo) }) {
+                                        ArteImagen(listOf(R.drawable.ilu_nav_perfil, R.drawable.ilu_nav_libro, R.drawable.ilu_nav_casa)[index], Modifier.size(56.dp))
                                     }
                                 }
+                                Text("Los perfiles de niños se crean con un adulto responsable.", fontSize = 12.sp, color = Muted)
+                                mensajeAcceso?.let { Text(it) }
+                                if (estadoServicio.isNotEmpty()) {
+                                    Text(estadoServicio, fontSize = 12.sp, color = Muted)
+                                    TextButton(onClick = onReintentar, enabled = estadoServicio != "Comprobando conexión…") { Text("Comprobar conexión") }
+                                }
                             }
-                            Text("Los perfiles de niños se crean con un adulto responsable.", fontSize = 12.sp, color = Muted)
-                            mensajeAcceso?.let { Text(it) }
-                            if (estadoServicio.isNotEmpty()) {
-                                Text(estadoServicio, fontSize = 12.sp, color = Muted)
-                                TextButton(onClick = onReintentar, enabled = estadoServicio != "Comprobando conexión…") { Text("Comprobar conexión") }
-                            }
-                            }
-                            Button(
+                            OutlinedButton(
                                 onClick = onSalirEstudiante,
                                 enabled = perfilEstudiante != null && !cerrandoSesion,
-                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(18.dp), border = BorderStroke(2.dp, Violet),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                             ) {
-                                Text(if (cerrandoSesion) "Cerrando sesión…" else "Cerrar sesión")
+                                Text(if (cerrandoSesion) "Cerrando sesión…" else "🚪 Cerrar sesión", color = Violet, fontWeight = FontWeight.Black, fontSize = 16.sp)
                             }
                         }
                     }
@@ -202,14 +236,37 @@ fun InicioScreen(
     }
 }
 
+private val META_MUNDO = listOf(
+    "Encuentra lo que dice el texto.",
+    "Descubre las pistas escondidas.",
+    "Investiga palabras e ideas nuevas.",
+    "Piensa y da tu opinión.",
+    "Usa todo lo que aprendiste.",
+)
+
+private fun MundoEducativo.misionesVisibles() = misiones.filterNot { esFixtureTecnico(it.titulo) }.sortedBy { it.orden }
+
+/** Cuentos del mundo y cuántos ya terminó el estudiante, según su mapa. */
+private fun avanceMundo(mundo: MundoEducativo, estado: EstadoMundoAventura?): Pair<Int, Int> {
+    val misiones = mundo.misionesVisibles()
+    val total = misiones.sumOf { it.lecturas.size }
+    val leidos = misiones.sumOf { mision ->
+        estado?.misiones?.firstOrNull { it.id == mision.id }?.lecturasCompletadas?.coerceAtMost(mision.lecturas.size) ?: 0
+    }
+    return total to leidos
+}
+
+private fun EstadoMundoAventura?.abierto() = this?.estado == "DISPONIBLE" || this?.estado == "COMPLETADO"
+
+/** La pestaña Mundos: los cinco mundos en orden, con sus cuentos y el avance del estudiante. */
 @Composable
-private fun ContenidoPublicado(
+private fun MapaMundos(
     aventura: AventuraEducativa,
     mapa: MapaAventura?,
     cargando: Boolean,
     error: String?,
     reintentar: () -> Unit,
-    onLectura: (LecturaEducativa) -> Unit,
+    onAbrir: (String) -> Unit,
 ) {
     when {
         cargando && aventura.mundos.isEmpty() -> CircularProgressIndicator()
@@ -219,46 +276,50 @@ private fun ContenidoPublicado(
         }
         aventura.mundos.isEmpty() -> Text("Aún no hay mundos ni lecturas disponibles.", color = Muted)
         else -> aventura.mundos.sortedBy { it.orden }.forEach { mundo ->
-            val estadoMundo = mapa?.mundos?.firstOrNull { it.id == mundo.id }
-            val disponible = estadoMundo?.estado == "DISPONIBLE" || estadoMundo?.estado == "COMPLETADO"
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White)
-                .border(2.dp, Color(0xFFE2D6FF), RoundedCornerShape(22.dp)).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("🌎 ${mundo.nombre}", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Ink)
-                Text("Estado: ${estadoMundo?.estado?.etiquetaMundo() ?: "EN ESPERA"}", fontSize = 13.sp, color = Muted)
-                mundo.misiones.sortedBy { it.orden }.forEach { mision ->
-                    val estadoMision = estadoMundo?.misiones?.firstOrNull { it.id == mision.id }
-                    Text("${mision.titulo} · ${estadoMision?.estado?.etiquetaMision() ?: "PENDIENTE"}", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Muted)
-                    if (estadoMision?.asignadaPorDocente == true) {
-                        Text("Misión del docente", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Violet)
-                    }
-                    mision.lecturas.forEach { lectura ->
-                        TextButton(
-                            onClick = { onLectura(lectura) },
-                            enabled = disponible || estadoMision?.asignadaPorDocente == true,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("📖  ${lectura.titulo}  ›", modifier = Modifier.fillMaxWidth(), color = Violet)
-                        }
-                    }
-                }
-                if (mundo.misiones.isEmpty()) Text("Aún no hay lecturas publicadas en este mundo.", fontSize = 13.sp, color = Muted)
-            }
+            val estado = mapa?.mundos?.firstOrNull { it.id == mundo.id }
+            val (total, leidos) = avanceMundo(mundo, estado)
+            TarjetaMundo(mundo.orden, mundo.nombre, estado?.estado?.etiquetaMundo(), total, leidos) { onAbrir(mundo.id) }
         }
     }
 }
 
+/** Un mundo abierto: paisaje con su cartel, meta, avance y sus cuentos. */
 @Composable
-private fun MapaAventuraPanel(mapa: MapaAventura?, cargando: Boolean, error: String?, reintentar: () -> Unit) {
-    when {
-        cargando && mapa == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
-        error != null && mapa == null -> InfoCard("No se pudo actualizar tu mapa", error) {
-            TextButton(onClick = reintentar) { Text("Volver a intentar") }
+private fun MundoDetalle(
+    mundo: MundoEducativo,
+    estadoMundo: EstadoMundoAventura?,
+    cuentos: List<CuentoBiblioteca>,
+    contenido: Modifier,
+    onVolver: () -> Unit,
+    onLectura: (LecturaEducativa) -> Unit,
+) {
+    val disponible = estadoMundo.abierto()
+    val (total, leidos) = avanceMundo(mundo, estadoMundo)
+    CabeceraMundo(mundo.orden, mundo.nombre, onVolver)
+    Column(contenido, verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(META_MUNDO.getOrElse(mundo.orden - 1) { "Lee y descubre." }, color = Ink, fontSize = 17.sp, textAlign = TextAlign.Center)
+        PildoraEstado(estadoMundo?.estado?.etiquetaMundo())
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Has leído $leidos de $total cuentos", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+            if (total > 0 && leidos >= total) Text("⭐", fontSize = 26.sp)
         }
-        mapa == null -> InfoCard("Preparando tu mapa", "Conectando tu avance guardado.") {}
-        else -> InfoCard("Tu mapa está al día", "Tienes ${mapa.mundos.count { it.estado == "DISPONIBLE" }} mundos disponibles de ${mapa.mundos.size}.") {
-            TextButton(onClick = reintentar) { Text("Actualizar mapa") }
+        BarraAvance(if (total == 0) 0f else leidos.toFloat() / total, alto = 14.dp)
+        if (!disponible) TarjetaAviso("🔒 Este mundo aún está cerrado", "Lee los cuentos del mundo anterior para abrirlo. Los cuentos que te asigne tu docente sí puedes leerlos.")
+        Text("📖  Cuentos de este mundo", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Black, modifier = Modifier.fillMaxWidth())
+        var indice = 0
+        mundo.misionesVisibles().forEach { mision ->
+            val estadoMision = estadoMundo?.misiones?.firstOrNull { it.id == mision.id }
+            if (estadoMision?.asignadaPorDocente == true)
+                Text("🍎 Misión de tu docente", fontSize = 13.sp, fontWeight = FontWeight.Black, color = Violet, modifier = Modifier.fillMaxWidth())
+            mision.lecturas.forEachIndexed { posicion, lectura ->
+                val abierta = disponible || estadoMision?.asignadaPorDocente == true
+                // El mapa informa cuántas lecturas de la misión se terminaron, en su orden.
+                val leido = estadoMision?.estado == "COMPLETADA" || posicion < (estadoMision?.lecturasCompletadas ?: 0)
+                val portada = cuentos.firstOrNull { it.versionId == lectura.versionId || it.id == lectura.id }?.portada
+                FilaCuento(tituloVisible(lectura.titulo), abierta, leido, indice++, portada) { onLectura(lectura) }
+            }
         }
+        if (mundo.misionesVisibles().isEmpty()) Text("Aún no hay lecturas publicadas en este mundo.", fontSize = 13.sp, color = Muted)
     }
 }
 
@@ -280,22 +341,12 @@ private fun PasaportePanel(estado: EstadoPasaporte, actualizar: () -> Unit) {
 
 @Composable
 private fun PasaporteResumen(pasaporte: PasaporteLector, error: String?, cargando: Boolean, actualizar: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White)
-        .border(2.dp, Color(0xFFE2D6FF), RoundedCornerShape(24.dp)).padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Nivel lector ${pasaporte.nivelLector}", fontSize = 22.sp, fontWeight = FontWeight.Black, color = Ink)
-        Text("${pasaporte.puntos} puntos  ·  ${pasaporte.lecturasCompletadas} lecturas", color = Violet, fontWeight = FontWeight.Bold)
-        LinearProgressIndicator(
-            progress = { if (pasaporte.puntosSiguienteNivel == 0) 0f else (pasaporte.puntos.toFloat() / pasaporte.puntosSiguienteNivel).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text("Siguiente nivel: ${pasaporte.puntosSiguienteNivel} puntos", color = Muted, fontSize = 13.sp)
-        Text("Racha actual: ${pasaporte.diasRacha} días  ·  Mejor: ${pasaporte.mejorRacha}", color = Ink)
-        Text("Mundos completados: ${pasaporte.mundosCompletados.size}", color = Ink)
-        Text("Insignias: ${pasaporte.insignias.size}", color = Ink)
-        pasaporte.insignias.forEach { Text("🏅 ${it.nombre}: ${it.descripcion}", color = Muted, fontSize = 13.sp) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        TarjetaNivel(pasaporte)
+        CuadrosLogros(pasaporte)
+        pasaporte.insignias.forEach { Text("🏅 ${it.nombre}: ${it.descripcion}", color = Ink, fontSize = 14.sp) }
         error?.let { Text(it, color = Muted, fontSize = 12.sp) }
-        TextButton(onClick = actualizar, enabled = !cargando) { Text(if (cargando) "Actualizando…" else "Actualizar pasaporte") }
+        BotonPildora(if (cargando) "Actualizando…" else "🛂 Actualizar pasaporte", enabled = !cargando, onClick = actualizar)
     }
 }
 
@@ -316,7 +367,7 @@ private fun RetoPanel(estado: EstadoReto, actualizar: () -> Unit, responder: (Li
             .border(2.dp, Color(0xFFE2D6FF), RoundedCornerShape(24.dp)).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Reto del día · ${reto.habilidad}", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Ink)
-            Text(reto.titulo, fontSize = 14.sp, color = Muted)
+            Text(tituloVisible(reto.titulo), fontSize = 14.sp, color = Muted)
             reto.contexto.forEach { Text(it.texto, color = Ink, fontSize = 16.sp, lineHeight = 24.sp) }
             Text(reto.enunciado, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
             if (reto.instrucciones.isNotBlank()) Text(reto.instrucciones, color = Muted, fontSize = 13.sp)
@@ -351,13 +402,23 @@ private fun RetoPanel(estado: EstadoReto, actualizar: () -> Unit, responder: (Li
                 } else {
                     "Todavía no. ${retroalimentacion ?: "Vuelve al texto e inténtalo otra vez."}"
                 }
-                Text(
-                    mensaje,
-                    color = if (resultado.correcta) Color(0xFF07844B) else Color(0xFFAA2942),
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    lineHeight = 23.sp,
-                )
+                SonidoAlMostrar(if (resultado.correcta) R.raw.sonido_correcto else R.raw.sonido_intento, resultado)
+                Box(Modifier.fillMaxWidth().entradaConRebote(resultado)) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                        .background(if (resultado.correcta) Color(0xFFDFF8E8) else Color(0xFFFFE1E8)).padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        BuhoAnimado(resultado.correcta, Modifier.size(58.dp))
+                        Text(
+                            mensaje,
+                            modifier = Modifier.weight(1f),
+                            color = if (resultado.correcta) Color(0xFF07844B) else Color(0xFFAA2942),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            lineHeight = 23.sp,
+                        )
+                    }
+                    if (resultado.correcta) Confeti(resultado, Modifier.matchParentSize())
+                }
             }
         }
     }
@@ -381,45 +442,10 @@ private fun LecturaPublicadaScreen(lectura: LecturaEducativa, onVolver: () -> Un
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             TextButton(onClick = onVolver) { Text("‹ Volver a mis mundos") }
-            Text(lectura.titulo, fontSize = 27.sp, fontWeight = FontWeight.Black, color = Ink)
+            Text(tituloVisible(lectura.titulo), fontSize = 27.sp, fontWeight = FontWeight.Black, color = Ink)
             Text("${lectura.tematica} · ${lectura.rangoEdad}", color = Muted)
             if (lectura.parrafos.isEmpty()) Text("Esta lectura todavía no tiene texto disponible.", color = Muted)
             lectura.parrafos.forEach { Text(it, fontSize = 19.sp, lineHeight = 29.sp, color = Ink) }
-        }
-    }
-}
-
-@Composable
-private fun MagicHeader(nombre: String, avatarCodigo: String?, onProfile: () -> Unit, onStars: () -> Unit) {
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFF7080FF), Color(0xFF4C22EF), Color(0xFF8353FF))))) {
-        Canvas(Modifier.matchParentSize()) {
-            drawCircle(Color.White.copy(alpha = .10f), size.width * .24f, Offset(size.width, size.height * .15f))
-            drawCircle(Color(0xFFAAD9FF).copy(alpha = .18f), size.width * .18f, Offset(0f, size.height))
-        }
-        Text("✦", color = Gold, fontSize = 23.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = 3.dp))
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 22.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-            val avatarModifier = Modifier.size(77.dp).shadow(6.dp, CircleShape).clip(CircleShape)
-                .clickable(role = Role.Button, onClick = onProfile).semantics { contentDescription = "Abrir mi perfil" }
-            if (avatarCodigo == null) ReferenceArt(MagicArt.Avatar, avatarModifier)
-            else Box(avatarModifier.background(Color(0xFFFFF0AC)).border(3.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                Text(avatarEstudiante(avatarCodigo), fontSize = 39.sp)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(buildAnnotatedString {
-                    append("Hola, ")
-                    withStyle(SpanStyle(color = Gold)) { append(nombre) }
-                }, fontSize = 27.sp, lineHeight = 30.sp, color = Color.White, fontWeight = FontWeight.Black,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text("✧  ¡Vamos a explorar!", fontSize = 11.sp, color = Color.White, fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.border(1.5.dp, Color(0xFFA88BFF), CircleShape).background(Color.White.copy(alpha = .10f), CircleShape)
-                        .padding(horizontal = 10.dp, vertical = 6.dp))
-            }
-            Surface(onClick = onStars, shape = CircleShape, color = Gold, shadowElevation = 3.dp,
-                modifier = Modifier.semantics { contentDescription = "Tu racha de lectura" }) {
-                Text("🔥", fontSize = 20.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp))
-            }
         }
     }
 }
@@ -437,16 +463,18 @@ private fun MagicButton(text: String, modifier: Modifier = Modifier, onClick: ()
 @Composable
 private fun MagicNavigation(selected: Int, onSelect: (Int) -> Unit) {
     val colors = listOf(Color(0xFFEBDFFF), Color(0xFFDEF9EF), Color(0xFFDFF3FF), Color(0xFFFFF3D9))
-    val art = listOf(MagicArt.Home, MagicArt.Book, MagicArt.Progress, MagicArt.Profile)
+    val art = listOf(R.drawable.ilu_nav_casa, R.drawable.ilu_nav_libro, R.drawable.ilu_nav_trofeo, R.drawable.ilu_nav_perfil)
     Surface(color = Paper) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 7.dp).fillMaxWidth().shadow(6.dp, RoundedCornerShape(28.dp))
             .background(Color.White, RoundedCornerShape(28.dp)).padding(7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            listOf("Inicio", "Mundos", "Progreso", "Mi perfil").forEachIndexed { index, label ->
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(21.dp)).background(colors[index])
-                    .selectable(selected = selected == index, role = Role.Tab, onClick = { onSelect(index) })
+            listOf("Inicio", "Mundos", "Logros", "Mi perfil").forEachIndexed { index, label ->
+                val activo = selected == index
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(21.dp))
+                    .background(if (activo) Brush.verticalGradient(listOf(Color(0xFF9E60FF), Color(0xFF6324F5))) else Brush.verticalGradient(listOf(colors[index], colors[index])))
+                    .selectable(selected = activo, role = Role.Tab, onClick = { onSelect(index) })
                     .padding(horizontal = 2.dp, vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    ReferenceArt(art[index], Modifier.size(35.dp).clip(RoundedCornerShape(8.dp)))
-                    Text(label, fontSize = 12.sp, fontWeight = FontWeight.Black, color = if (selected == index) Violet else Muted)
+                    ArteImagen(art[index], Modifier.size(36.dp))
+                    Text(label, fontSize = 12.sp, fontWeight = FontWeight.Black, color = if (activo) Color.White else Muted)
                 }
             }
         }
@@ -463,7 +491,7 @@ private fun PageTitle(title: String, subtitle: String) {
 
 @Composable
 private fun InfoCard(title: String, description: String, action: @Composable () -> Unit) {
-    Surface(shape = RoundedCornerShape(25.dp), color = Color.White, border = BorderStroke(2.dp, Color(0xFFE2D6FF))) {
+    Surface(shape = RoundedCornerShape(25.dp), color = Color.White, border = BorderStroke(2.dp, Color(0xFFE2D6FF)), modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(title, fontSize = 21.sp, fontWeight = FontWeight.Black)
             Text(description, color = Muted, fontSize = 14.sp)

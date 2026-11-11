@@ -113,6 +113,11 @@ fun LectoAventuraApp(
     onReintentarDiagnostico: () -> Unit = {},
     onCerrarDiagnostico: () -> Unit = {},
     onCerrarAvisoDiagnostico: () -> Unit = {},
+    panelAsistenteAula: @Composable (String) -> Unit = {},
+    panelAsistenteFamilia: @Composable () -> Unit = {},
+    avatarGuardando: String? = null,
+    errorAvatar: String? = null,
+    onElegirAvatar: (String) -> Unit = {},
 ) {
     var formularioIam by remember { mutableStateOf<FormularioIam?>(null) }
     var acceso by rememberSaveable { mutableStateOf<String?>(null) }
@@ -149,6 +154,7 @@ fun LectoAventuraApp(
                     onActualizarReto = onActualizarReto, onResponderReto = onResponderReto,
                     diagnosticoPausado = diagnostico.resumen?.estado == "PAUSADO",
                     onReanudarDiagnostico = onReanudarDiagnostico,
+                    avatarGuardando = avatarGuardando, errorAvatar = errorAvatar, onElegirAvatar = onElegirAvatar,
                     cerrandoSesion = estudiante.cargando, onSalirEstudiante = { acceso = null; onSalirEstudiante() })
             }
             if ((diagnostico.noDisponible && diagnostico.error != null) || diagnostico.aviso != null && !diagnostico.visible) {
@@ -172,7 +178,7 @@ fun LectoAventuraApp(
         } else if (acceso == "FAMILIAR") {
             val sesionFamiliar = estadoAcceso.sesion
             when {
-                sesionFamiliar != null -> PanelIamScreen(sesionFamiliar, gestionIam, onGestionIam, onLimpiarGestion) {
+                sesionFamiliar != null -> PanelIamScreen(sesionFamiliar, gestionIam, onGestionIam, onLimpiarGestion, panelAsistenteFamilia) {
                     acceso = null
                     onSalir()
                     onLimpiarEstudiante()
@@ -185,7 +191,7 @@ fun LectoAventuraApp(
     } else if (acceso == "DOCENTE") {
         val docente = estadoAcceso.sesion?.roles?.contains(RolAdulto.DOCENTE) == true
         when {
-            docente -> EscuelaScreen(escuela, onCargarEscuela, onDetalleAula, onCrearAula, onMatricularAula, onImportarCsvAula, biblioteca, onAsignarAula, onAsignarMisionAula, onValorarRespuesta, onHistorialEstudiante, onLimpiarTarjetasDocente) {
+            docente -> EscuelaScreen(escuela, onCargarEscuela, onDetalleAula, onCrearAula, onMatricularAula, onImportarCsvAula, biblioteca, onAsignarAula, onAsignarMisionAula, onValorarRespuesta, onHistorialEstudiante, onLimpiarTarjetasDocente, panelAsistenteAula) {
                 acceso = null; onSalir(); onLimpiarEstudiante()
             }
             estadoAcceso.sesion != null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

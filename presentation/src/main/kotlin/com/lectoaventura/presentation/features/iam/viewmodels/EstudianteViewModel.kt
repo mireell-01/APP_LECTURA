@@ -32,6 +32,12 @@ class EstudianteViewModel(private val repository: AccesoEstudianteRepository) : 
     private val renovar = Runnable { renovarSesion() }
     init { if (repository.haySesionPersistida()) restaurarSesion() }
 
+    /** El avatar confirmado por el servidor se refleja de inmediato en la sesión abierta. */
+    fun actualizarAvatar(codigo: String) {
+        val sesion = estado.sesion ?: return
+        estado = estado.copy(sesion = sesion.copy(perfil = sesion.perfil.copy(avatarCodigo = codigo)))
+    }
+
     private fun restaurarSesion() {
         if (estado.cargando || estado.sesion != null || !repository.haySesionPersistida()) return
         estado = EstadoEstudiante(cargando = true)

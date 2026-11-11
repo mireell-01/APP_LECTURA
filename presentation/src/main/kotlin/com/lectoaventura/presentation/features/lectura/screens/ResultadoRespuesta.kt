@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,16 +19,20 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -36,6 +41,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lectoaventura.domain.features.lectura.ResultadoLectura
+import com.lectoaventura.presentation.R
+import com.lectoaventura.presentation.components.BuhoAnimado
+import com.lectoaventura.presentation.components.Confeti
+import com.lectoaventura.presentation.components.PuntosIntento
+import com.lectoaventura.presentation.components.SonidoAlMostrar
+import com.lectoaventura.presentation.components.entradaConRebote
 
 @Composable
 internal fun ResultadoRespuesta(
@@ -47,83 +58,82 @@ internal fun ResultadoRespuesta(
     // La corrección siempre viene del servidor; una idea por revisar no es un acierto.
     val explicacion = resultado.correcta == false && resultado.cerrada
     val (titulo, acento, fondo) = when {
-        resultado.correcta == true -> Triple("¡Correcto!", Color(0xFF176338), Color(0xFFE9F8ED))
-        explicacion -> Triple("Aprendamos juntos", Color(0xFF8A4500), Color(0xFFFFF3DB))
-        resultado.correcta == false -> Triple("Todavía no", Color(0xFFAA2942), Color(0xFFFFEDF0))
-        else -> Triple("¡Idea guardada!", Color(0xFF6428F5), Color(0xFFF1EBFF))
+        resultado.correcta == true -> Triple("¡Correcto!", Color(0xFF14864A), listOf(Color(0xFFDFF8E8), Color(0xFFF4FFF7)))
+        explicacion -> Triple("Aprendamos juntos", Color(0xFF9A5200), listOf(Color(0xFFFFEBC4), Color(0xFFFFF8EA)))
+        resultado.correcta == false -> Triple("¡Casi! Inténtalo otra vez", Color(0xFFB4284A), listOf(Color(0xFFFFE1E8), Color(0xFFFFF5F7)))
+        else -> Triple("¡Idea guardada!", Color(0xFF6428F5), listOf(Color(0xFFEDE4FF), Color(0xFFF8F4FF)))
     }
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = fondo,
-        contentColor = Color(0xFF210951),
-        border = BorderStroke(2.dp, acento.copy(alpha = 0.3f)),
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(
-                Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
+    val haptico = LocalHapticFeedback.current
+    SonidoAlMostrar(if (resultado.correcta == false) R.raw.sonido_intento else R.raw.sonido_correcto, resultado)
+    LaunchedEffect(resultado) { if (resultado.correcta == true) haptico.performHapticFeedback(HapticFeedbackType.LongPress) }
+    Box(Modifier.fillMaxWidth().entradaConRebote(resultado)) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(28.dp),
+            color = Color.Transparent,
+            contentColor = Color(0xFF210951),
+            border = BorderStroke(3.dp, acento.copy(alpha = 0.35f)),
+        ) {
+            Column(Modifier.background(Brush.verticalGradient(fondo)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Column(
+                    Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    IconoResultado(resultado.correcta, acento)
-                    Text(
-                        titulo,
-                        modifier = Modifier.weight(1f).semantics { heading() },
-                        fontSize = 26.sp,
-                        lineHeight = 30.sp,
-                        fontWeight = FontWeight.Black,
-                        color = acento,
-                    )
-                }
-                if (resultado.correcta == false) {
-                    Text(
-                        if (explicacion) "Esta respuesta no fue correcta. Descubramos cómo resolverla."
-                        else "Tu respuesta no es correcta. Prueba con esta pista.",
-                        fontSize = 18.sp,
-                        lineHeight = 26.sp,
-                    )
-                } else if (resultado.correcta == null) {
-                    Text("Pendiente de revisión", fontWeight = FontWeight.Bold, color = acento)
-                }
-                HorizontalDivider(color = acento.copy(alpha = 0.2f))
-                Text(resultado.retroalimentacion, fontSize = 20.sp, lineHeight = 29.sp)
-            }
-            apoyoDePista()
-            if (resultado.correcta == false && !resultado.cerrada) {
-                Text(
-                    "Pista ${resultado.pistasUsadas} de 3 · Intento ${resultado.intentos}",
-                    fontWeight = FontWeight.Bold,
-                    color = acento,
-                )
-            }
-            Button(
-                onClick = onContinuar,
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = acento, contentColor = Color.White),
-            ) {
-                Text(
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        BuhoAnimado(resultado.correcta != false, Modifier.size(78.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                IconoResultado(resultado.correcta, acento)
+                                if (resultado.correcta == true) Text("⭐ ⭐ ⭐", fontSize = 18.sp)
+                            }
+                            Text(titulo, modifier = Modifier.semantics { heading() }, fontSize = 25.sp, lineHeight = 29.sp,
+                                fontWeight = FontWeight.Black, color = acento)
+                        }
+                    }
                     when {
-                        !resultado.cerrada -> "Intentar de nuevo"
-                        explicacion -> "Entendido, continuar"
-                        else -> "Continuar"
-                    },
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                )
+                        explicacion -> Text("Esta vez no salió. Mira la explicación y sigue con la próxima pregunta.", fontSize = 18.sp, lineHeight = 26.sp)
+                        resultado.correcta == false -> Text("Vuelve al texto con esta pista. ¡Tú puedes!", fontSize = 18.sp, lineHeight = 26.sp)
+                        resultado.correcta == true -> Text("¡Muy bien! Encontraste la respuesta en la lectura.", fontSize = 18.sp, lineHeight = 26.sp)
+                        else -> Text("Pendiente de revisión", fontWeight = FontWeight.Bold, color = acento)
+                    }
+                    HorizontalDivider(color = acento.copy(alpha = 0.2f))
+                    Text(resultado.retroalimentacion, fontSize = 20.sp, lineHeight = 29.sp)
+                }
+                apoyoDePista()
+                if (resultado.correcta == false && !resultado.cerrada) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        PuntosIntento(resultado.intentos, acento)
+                        Text("Intento ${resultado.intentos} de 4 · Pista ${resultado.pistasUsadas} de 3", fontWeight = FontWeight.Bold, color = acento)
+                        Text("Si en el cuarto intento no sale, te explicamos la respuesta y sigues avanzando.", fontSize = 14.sp, color = Color(0xFF5B4A80))
+                    }
+                }
+                Button(
+                    onClick = onContinuar,
+                    enabled = enabled,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 58.dp),
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(containerColor = acento, contentColor = Color.White),
+                ) {
+                    Text(
+                        when {
+                            !resultado.cerrada -> "🔁 Intentar de nuevo"
+                            explicacion -> "Entendido, continuar ➜"
+                            else -> "¡Siguiente! ➜"
+                        },
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Black,
+                    )
+                }
             }
         }
+        if (resultado.correcta == true) Confeti(resultado, Modifier.matchParentSize())
     }
 }
 
 @Composable
 private fun IconoResultado(correcta: Boolean?, color: Color) {
     // El título comunica el mismo estado sin depender del color o del icono.
-    Canvas(Modifier.size(52.dp).background(Color.White.copy(alpha = 0.8f), CircleShape).padding(12.dp)) {
+    Canvas(Modifier.size(34.dp).background(Color.White.copy(alpha = 0.85f), CircleShape).padding(8.dp)) {
         val trazo = 3.dp.toPx()
         when (correcta) {
             true -> drawPath(

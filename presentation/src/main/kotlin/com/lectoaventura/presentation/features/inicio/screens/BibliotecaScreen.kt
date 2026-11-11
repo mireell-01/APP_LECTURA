@@ -1,5 +1,6 @@
 package com.lectoaventura.presentation.features.inicio.screens
 
+import com.lectoaventura.presentation.components.tituloVisible
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -61,13 +62,17 @@ fun BibliotecaScreen(
             else -> cuentos.forEach { cuento ->
                 Card(onClick = { onAbrir(cuento) }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                     Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RemoteLibraryImage(cuento.portada, "Portada: ${cuento.titulo}", Modifier.width(108.dp).height(140.dp).clip(RoundedCornerShape(16.dp)))
+                        RemoteLibraryImage(cuento.portada, "Portada: ${tituloVisible(cuento.titulo)}", Modifier.width(108.dp).height(140.dp).clip(RoundedCornerShape(16.dp)))
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(cuento.titulo, color = LibraryInk, fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.Black)
+                            Text(tituloVisible(cuento.titulo), color = LibraryInk, fontSize = 19.sp, lineHeight = 23.sp, fontWeight = FontWeight.Black)
                             Text(cuento.tematica, color = LibraryViolet, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                             Text("${labelEdad(cuento.rangoEdad)} · Dificultad ${cuento.dificultad}", color = LibraryMuted, fontSize = 13.sp)
                             Text("Por ${cuento.autor}", color = LibraryMuted, fontSize = 13.sp)
-                            Text("Leer cuento  ›", color = LibraryViolet, fontWeight = FontWeight.Bold)
+                            Button(onClick = { onAbrir(cuento) }, shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = LibraryViolet),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp)) {
+                                Text("📖 Leer cuento", fontWeight = FontWeight.Black, fontSize = 16.sp)
+                            }
                         }
                     }
                 }
@@ -83,7 +88,7 @@ fun LecturaBiblioteca(cuento: CuentoBiblioteca?, cargando: Boolean, error: Strin
     if (cuento == null) { Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { TextButton(onClick=onVolver) { Text("‹ Volver a la biblioteca") }; Text(error ?: "No se pudo abrir el cuento.", color=LibraryMuted); TextButton(onClick=reintentar){Text("Volver a intentar")} }; return }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=20.dp, vertical=12.dp), verticalArrangement=Arrangement.spacedBy(16.dp)) {
         TextButton(onClick=onVolver) { Text("‹ Volver a la biblioteca") }
-        Text(cuento.titulo, color=LibraryInk, fontSize=28.sp, lineHeight=33.sp, fontWeight=FontWeight.Black)
+        Text(tituloVisible(cuento.titulo), color=LibraryInk, fontSize=28.sp, lineHeight=33.sp, fontWeight=FontWeight.Black)
         Text("${cuento.autor} · ${cuento.tematica} · ${labelEdad(cuento.rangoEdad)}", color=LibraryMuted, fontSize=15.sp)
         cuento.imagenes.forEach { image -> RemoteLibraryImage(image.url, image.textoAlternativo, Modifier.fillMaxWidth().heightIn(max=360.dp).clip(RoundedCornerShape(22.dp))) }
         cuento.parrafos.forEach { Text(it, color=LibraryInk, fontSize=20.sp, lineHeight=31.sp) }

@@ -167,7 +167,7 @@ fun FormularioIamScreen(formulario: FormularioIam, rol: RolAdulto, estado: Estad
 
 @Composable
 fun PanelIamScreen(sesion: SesionAdulto, estado: EstadoGestionIam, onEnviar: (SolicitudIam) -> Unit,
-    onLimpiar: () -> Unit, onSalir: () -> Unit) {
+    onLimpiar: () -> Unit, panelAsistente: @Composable () -> Unit = {}, onSalir: () -> Unit) {
     var formulario by remember { mutableStateOf<FormularioIam?>(null) }
     var perfil by remember { mutableStateOf<PerfilGestionIam?>(null) }
     var rol by remember(sesion.usuarioId) { mutableStateOf(sesion.roles.first()) }
@@ -241,6 +241,7 @@ fun PanelIamScreen(sesion: SesionAdulto, estado: EstadoGestionIam, onEnviar: (So
                 }
             } }
             Button(onClick = { abrir(FormularioIam.PERFIL) }, enabled = !estado.cargando && estado.consentimientos.any { !it.revocado }) { Text("Crear perfil") }
+            if (rol == RolAdulto.FAMILIAR) panelAsistente()
             Text("Consentimientos", style = MaterialTheme.typography.titleLarge)
             if (estado.consentimientos.isEmpty()) Text("Registra una autorización antes de crear perfiles.")
             estado.consentimientos.forEach { c -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) {

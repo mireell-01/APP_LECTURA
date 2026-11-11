@@ -1,5 +1,6 @@
 package com.lectoaventura.presentation.features.diagnostico
 
+import com.lectoaventura.presentation.components.tituloVisible
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -95,7 +96,7 @@ fun DiagnosticoScreen(
                         progress = { summary.respondidos.toFloat() / summary.total.coerceAtLeast(1) },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                    Text(item.titulo, style = MaterialTheme.typography.titleLarge)
+                    Text(tituloVisible(item.titulo), style = MaterialTheme.typography.titleLarge)
                     item.contexto.forEach { line ->
                         Text("Párrafo ${line.parrafo}: ${line.texto}", style = MaterialTheme.typography.bodyLarge)
                     }

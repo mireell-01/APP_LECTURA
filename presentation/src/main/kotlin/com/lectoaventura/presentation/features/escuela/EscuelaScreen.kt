@@ -1,5 +1,7 @@
 package com.lectoaventura.presentation.features.escuela
 
+import com.lectoaventura.presentation.components.esFixtureTecnico
+import com.lectoaventura.presentation.components.tituloVisible
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -50,6 +52,7 @@ fun EscuelaScreen(estado: EstadoEscuela, onCargar: () -> Unit, onDetalle: (Strin
                   onAsignarMision: (String, String, String, List<String>) -> Unit,
                   onValorar: (String, Int, String, String) -> Unit,
                   onVerHistorial: (String, String) -> Unit, onLimpiarTarjetas: () -> Unit,
+                  panelAsistente: @Composable (String) -> Unit = {},
                   onSalir: () -> Unit) {
     val context = LocalContext.current
     var errorImpresion by remember { mutableStateOf<String?>(null) }
@@ -168,6 +171,7 @@ fun EscuelaScreen(estado: EstadoEscuela, onCargar: () -> Unit, onDetalle: (Strin
                         }
                     }
                 } }
+                panelAsistente(aulaId)
                 Text("Desempeño por habilidad · niveles CNEB", style = MaterialTheme.typography.titleLarge)
                 Text("C: en inicio · B: en proceso · A: logrado · AD: destacado · —: sin datos")
                 val ordenHabilidades = listOf("LIT", "INF", "VOC", "CRI", "ARG")
@@ -230,7 +234,7 @@ fun EscuelaScreen(estado: EstadoEscuela, onCargar: () -> Unit, onDetalle: (Strin
                             historial.sesiones.forEach { sesion ->
                                 Card(Modifier.fillMaxWidth()) {
                                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(sesion.titulo, style = MaterialTheme.typography.titleSmall)
+                                        Text(tituloVisible(sesion.titulo), style = MaterialTheme.typography.titleSmall)
                                         Text("${sesion.iniciadaEn.substringBefore('T')} · ${sesion.estado}")
                                         Text("${sesion.cantidadRespuestas} respuestas · aciertos sin pistas: ${sesion.tasaAciertoSinPista?.let { "${it}%" } ?: "sin datos"} · pistas: ${sesion.pistasUsadas}")
                                         sesion.respuestas.forEach { respuesta ->
@@ -252,7 +256,7 @@ fun EscuelaScreen(estado: EstadoEscuela, onCargar: () -> Unit, onDetalle: (Strin
                 if (estado.asignaciones.isNotEmpty()) {
                     Text("Lecturas y misiones asignadas", style = MaterialTheme.typography.titleLarge)
                     estado.asignaciones.forEach { assignment -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(assignment.titulo, style = MaterialTheme.typography.titleMedium)
+                        Text(tituloVisible(assignment.titulo), style = MaterialTheme.typography.titleMedium)
                         Text("Completadas: ${assignment.completadas}/${assignment.destinatarios}")
                         Text("Fecha límite: ${assignment.fechaLimite.substringBefore('T')}")
                         Text("Estado: ${assignment.estado}")
@@ -264,24 +268,24 @@ fun EscuelaScreen(estado: EstadoEscuela, onCargar: () -> Unit, onDetalle: (Strin
                     if (biblioteca.cargando) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (biblioteca.cuentos.isEmpty() && !biblioteca.cargando) Text("No hay lecturas publicadas disponibles.")
                     Text("Lecturas")
-                    biblioteca.cuentos.forEach { story -> FilterChip(selected = selectedStory == story.versionId, onClick = { selectedStory = story.versionId; selectedMission = "" }, label = { Text(story.titulo) }) }
+                    biblioteca.cuentos.forEach { story -> FilterChip(selected = selectedStory == story.versionId, onClick = { selectedStory = story.versionId; selectedMission = "" }, label = { Text(tituloVisible(story.titulo)) }) }
                     Text("Misiones")
                     if (estado.misionesAsignables.isEmpty()) Text("No hay misiones con cuentos publicados disponibles.")
-                    estado.misionesAsignables.forEach { mission -> FilterChip(selected = selectedMission == mission.id, onClick = { selectedMission = mission.id; selectedStory = "" }, label = { Text("${mission.mundo} · ${mission.titulo}") }) }
+                    estado.misionesAsignables.filterNot { esFixtureTecnico(it.titulo) }.forEach { mission -> FilterChip(selected = selectedMission == mission.id, onClick = { selectedMission = mission.id; selectedStory = "" }, label = { Text("${mission.mundo} · ${tituloVisible(mission.titulo)}") }) }
                     Button(enabled = !estado.cargando && aulaId.isNotBlank() && (selectedStory.isNotBlank() || selectedMission.isNotBlank()) && selectedStudents.isNotEmpty(), onClick = {
                         if (selectedMission.isNotBlank()) {
                             val mission = estado.misionesAsignables.firstOrNull { it.id == selectedMission } ?: return@Button
-                            onAsignarMision(aulaId, mission.id, "Misión · ${mission.titulo}", selectedStudents.toList())
+                            onAsignarMision(aulaId, mission.id, "Misión · ${tituloVisible(mission.titulo)}", selectedStudents.toList())
                         } else {
                             val story = biblioteca.cuentos.firstOrNull { it.versionId == selectedStory } ?: return@Button
-                            onAsignar(aulaId, story.versionId, story.titulo, selectedStudents.toList())
+                            onAsignar(aulaId, story.versionId, tituloVisible(story.titulo), selectedStudents.toList())
                         }
                     }) { Text("Asignar a ${selectedStudents.size} estudiantes") }
                 } }
                 Text("Respuestas abiertas", style = MaterialTheme.typography.titleLarge)
                 if (estado.respuestas.isEmpty()) Text("No hay respuestas pendientes de revisión.")
                 estado.respuestas.forEach { r -> Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${r.alias} · ${r.titulo}", style = MaterialTheme.typography.titleMedium); Text(r.enunciado)
+                    Text("${r.alias} · ${tituloVisible(r.titulo)}", style = MaterialTheme.typography.titleMedium); Text(r.enunciado)
                     r.contenido.values.forEach { Text(it) }; if (r.pistasUsadas > 0) Text("Pistas usadas: ${r.pistasUsadas}")
                     OutlinedTextField(comentario, { comentario = it }, label = { Text("Comentario para el estudiante") }, modifier = Modifier.fillMaxWidth())
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { (1..3).forEach { level -> Button(enabled = !estado.cargando, onClick = { onValorar(r.id, level, comentario, aulaId) }) { Text("${level}: ${estado.rubrica.firstOrNull { it.nivel == level }?.nombre ?: "Nivel"}") } } }

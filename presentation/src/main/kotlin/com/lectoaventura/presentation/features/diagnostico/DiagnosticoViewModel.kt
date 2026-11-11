@@ -103,11 +103,9 @@ class DiagnosticoViewModel(private val repository: DiagnosticoRepository) : View
     private fun cargarInicio() {
         ejecutar {
             val summary = repository.iniciar()
+            // Un diagnóstico ya terminado no interrumpe al estudiante con un aviso al entrar.
             if (summary.finalizado) {
-                EstadoDiagnostico(
-                    resumen = summary,
-                    aviso = "Tu diagnóstico inicial ya está completo.",
-                )
+                EstadoDiagnostico(resumen = summary)
             } else {
                 val current = repository.siguiente(summary.id)
                 EstadoDiagnostico(resumen = current, visible = true)

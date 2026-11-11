@@ -114,5 +114,11 @@ internal fun avatarEstudiante(codigo: String): String = when {
     codigo.contains("ROBOT") -> "🤖"
     codigo.contains("ESTRELLA") -> "⭐"
     codigo.contains("COLIBRI") -> "🐦"
+    codigo.contains("CONEJO") -> "🐰"
+    codigo.contains("OSO") -> "🐻"
+    codigo.contains("UNICORNIO") -> "🦄"
+    codigo.contains("LEON") -> "🦁"
+    codigo.contains("PANDA") -> "🐼"
+    codigo.contains("TORTUGA") -> "🐢"
     else -> "🧭"
 }

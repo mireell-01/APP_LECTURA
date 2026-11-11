@@ -45,6 +45,14 @@ import com.lectoaventura.data.features.escuela.HttpEscuelaRepository
 import com.lectoaventura.presentation.features.escuela.EscuelaViewModel
 import com.lectoaventura.data.features.diagnostico.HttpDiagnosticoRepository
 import com.lectoaventura.presentation.features.diagnostico.DiagnosticoViewModel
+import com.lectoaventura.data.features.asistente.HttpAsistenteRepository
+import com.lectoaventura.data.features.asistente.HttpActivacionAsistenteRepository
+import com.lectoaventura.presentation.features.asistente.AsistenteViewModel
+import com.lectoaventura.presentation.features.asistente.ActivacionAsistenteViewModel
+import com.lectoaventura.presentation.features.asistente.AsistentePanel
+import com.lectoaventura.presentation.features.asistente.ActivacionAsistentePanel
+import com.lectoaventura.data.features.progreso.HttpAvatarRepository
+import com.lectoaventura.presentation.features.progreso.AvatarViewModel
 
 class ServiciosEstudianteViewModel(val acceso: HttpAccesoEstudianteRepository) : ViewModel()
 class ServiciosAdultoViewModel(val acceso: HttpAccesoAdultoRepository) : ViewModel()
@@ -73,6 +81,9 @@ class MainActivity : ComponentActivity() {
     private lateinit var retoViewModel: RetoViewModel
     private lateinit var escuelaViewModel: EscuelaViewModel
     private lateinit var diagnosticoViewModel: DiagnosticoViewModel
+    private lateinit var asistenteViewModel: AsistenteViewModel
+    private lateinit var activacionAsistenteViewModel: ActivacionAsistenteViewModel
+    private lateinit var avatarViewModel: AvatarViewModel
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -148,6 +159,27 @@ class MainActivity : ComponentActivity() {
                 return DiagnosticoViewModel(HttpDiagnosticoRepository(BuildConfig.API_BASE_URL, serviciosEstudiante.acceso)) as T
             }
         })[DiagnosticoViewModel::class.java]
+        asistenteViewModel = ViewModelProvider(this, object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                require(modelClass == AsistenteViewModel::class.java)
+                @Suppress("UNCHECKED_CAST")
+                return AsistenteViewModel(HttpAsistenteRepository(BuildConfig.API_BASE_URL, serviciosEstudiante.acceso)) as T
+            }
+        })[AsistenteViewModel::class.java]
+        activacionAsistenteViewModel = ViewModelProvider(this, object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                require(modelClass == ActivacionAsistenteViewModel::class.java)
+                @Suppress("UNCHECKED_CAST")
+                return ActivacionAsistenteViewModel(HttpActivacionAsistenteRepository(BuildConfig.API_BASE_URL, serviciosAdulto.acceso)) as T
+            }
+        })[ActivacionAsistenteViewModel::class.java]
+        avatarViewModel = ViewModelProvider(this, object : ViewModelProvider.Factory {
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                require(modelClass == AvatarViewModel::class.java)
+                @Suppress("UNCHECKED_CAST")
+                return AvatarViewModel(HttpAvatarRepository(BuildConfig.API_BASE_URL, serviciosEstudiante.acceso)) as T
+            }
+        })[AvatarViewModel::class.java]
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
@@ -171,6 +203,12 @@ class MainActivity : ComponentActivity() {
                     mapaAventura = null
                     errorMapaAventura = null
                 }
+            }
+            LaunchedEffect(lecturaViewModel.estado.sesion?.id) {
+                asistenteViewModel.cambiarSesion(lecturaViewModel.estado.sesion?.id)
+            }
+            LaunchedEffect(accesoViewModel.estado.sesion?.usuarioId) {
+                if (accesoViewModel.estado.sesion == null) activacionAsistenteViewModel.limpiar()
             }
             LaunchedEffect(diagnosticoViewModel.estado.resumen?.finalizado) {
                 if (diagnosticoViewModel.estado.resumen?.finalizado == true) {
@@ -247,8 +285,26 @@ class MainActivity : ComponentActivity() {
                     lecturaInteractiva = if (lecturaViewModel.estado.abierta) ({
                         LecturaInteractivaScreen(lecturaViewModel.estado, lecturaViewModel::cerrar,
                             lecturaViewModel::reintentar, lecturaViewModel::predecir, lecturaViewModel::responder,
-                            lecturaViewModel::continuar, lecturaViewModel::finalizar, { lecturaViewModel.abrir(it, true) })
+                            lecturaViewModel::continuar, lecturaViewModel::finalizar, { lecturaViewModel.abrir(it, true) }) {
+                            AsistentePanel(asistenteViewModel.estado, asistenteViewModel::abrir, asistenteViewModel::ocultar,
+                                asistenteViewModel::preguntar, asistenteViewModel::atajo)
+                        }
                     }) else null,
+                    panelAsistenteAula = { aulaId ->
+                        LaunchedEffect(aulaId) { activacionAsistenteViewModel.cargarAula(aulaId) }
+                        ActivacionAsistentePanel(activacionAsistenteViewModel.estado, "Asistente de lectura del aula",
+                            activacionAsistenteViewModel::cambiar, activacionAsistenteViewModel::cambiarTodos) {
+                            activacionAsistenteViewModel.cargarAula(aulaId)
+                        }
+                    },
+                    avatarGuardando = avatarViewModel.estado.guardando,
+                    errorAvatar = avatarViewModel.estado.error,
+                    onElegirAvatar = { codigo -> avatarViewModel.elegir(codigo, estudianteViewModel::actualizarAvatar) },
+                    panelAsistenteFamilia = {
+                        LaunchedEffect(Unit) { activacionAsistenteViewModel.cargarFamilia() }
+                        ActivacionAsistentePanel(activacionAsistenteViewModel.estado, "Asistente de lectura de mis hijos",
+                            activacionAsistenteViewModel::cambiar) { activacionAsistenteViewModel.cargarFamilia() }
+                    },
                 )
             }
         }

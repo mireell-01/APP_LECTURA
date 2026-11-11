@@ -1,5 +1,6 @@
 package com.lectoaventura.presentation.features.lectura.screens
 
+import com.lectoaventura.presentation.components.tituloVisible
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -22,6 +23,14 @@ import com.lectoaventura.domain.features.lectura.*
 import com.lectoaventura.presentation.features.lectura.viewmodels.EstadoLectura
 import com.lectoaventura.presentation.features.inicio.screens.RemoteLibraryImage
 import com.lectoaventura.presentation.components.OpcionRespuesta
+import com.lectoaventura.presentation.components.Confeti
+import com.lectoaventura.presentation.components.SonidoAlMostrar
+import com.lectoaventura.presentation.components.entradaConRebote
+import com.lectoaventura.presentation.R
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.res.painterResource
 import kotlin.math.roundToInt
 
 private val Ink=Color(0xFF210951)
@@ -31,7 +40,7 @@ private val Paper=Color(0xFFF0EEFF)
 @Composable
 fun LecturaInteractivaScreen(estado: EstadoLectura, onVolver: ()->Unit, onReintentar: ()->Unit,
     onPrediccion: (String)->Unit, onResponder: (RespuestaLectura)->Unit, onContinuar: ()->Unit,
-    onFinalizar: (String)->Unit, onRepetir: (String)->Unit) {
+    onFinalizar: (String)->Unit, onRepetir: (String)->Unit, asistente: @Composable ()->Unit = {}) {
     BackHandler(onBack=onVolver)
     val s=estado.sesion
     val enabled=!estado.cargando && !estado.puedeReintentar
@@ -43,25 +52,36 @@ fun LecturaInteractivaScreen(estado: EstadoLectura, onVolver: ()->Unit, onReinte
             scrollState.scrollTo(0)
         }
     }
-    Column(Modifier.fillMaxSize().background(Paper).verticalScroll(scrollState).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-        TextButton(onClick=onVolver) { Text("‹ Volver a mis cuentos") }
-        Text(s?.titulo ?: "Preparamos tu aventura…",fontSize=27.sp,lineHeight=32.sp,fontWeight=FontWeight.Black,color=Ink)
+    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFEDE6FF), Paper, Color(0xFFFFF7EC)))).verticalScroll(scrollState).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+        TextButton(onClick=onVolver) { Text("‹ Volver a mis cuentos",color=Violet,fontWeight=FontWeight.Black,fontSize=16.sp) }
+        Text(s?.titulo?.let(::tituloVisible) ?: "Preparamos tu aventura…",fontSize=28.sp,lineHeight=33.sp,fontWeight=FontWeight.Black,color=Ink)
         if (estado.cargando) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Violet)
         estado.error?.let { Text(it,color=MaterialTheme.colorScheme.error); if(estado.puedeReintentar) Button(onClick=onReintentar,enabled=!estado.cargando){Text("Volver a intentar el envío")} }
         if (s!=null) {
-            Text("${s.respondidas} de ${s.total} actividades guardadas",color=Ink)
+            BarraLectura(s.respondidas, s.total)
             when {
                 s.estado=="ABANDONADA" -> { Text("Esta lectura estuvo pausada más de siete días. Puedes empezar de nuevo."); Button(onClick={onRepetir(s.versionId)},enabled=enabled){Text("Empezar de nuevo")} }
                 s.estado=="FINALIZADA" -> {
-                    Text("¡Terminaste tu aventura!",fontSize=25.sp,fontWeight=FontWeight.Bold,color=Violet)
-                    Text("Al principio pensabas: ${s.prediccion}",color=Ink)
-                    Text("Ahora piensas: ${s.reflexion}",color=Ink)
-                    if(s.pendientesRevision>0) Text("Tus ideas y opiniones quedaron guardadas para revisión. No tienen una única respuesta correcta.",color=Ink)
-                    Button(onClick=onVolver){Text("Volver a mis cuentos")}
-                    TextButton(onClick={onRepetir(s.versionId)},enabled=enabled){Text("Leer y explorar otra vez")}
+                    SonidoAlMostrar(R.raw.sonido_final, s.id)
+                    Box(Modifier.fillMaxWidth().entradaConRebote(s.id)) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
+                            .background(Brush.verticalGradient(listOf(Color(0xFFFFF0C2), Color(0xFFFFFBF0)))).padding(18.dp),
+                            verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                            Image(painterResource(R.drawable.ilu_trofeo),contentDescription="Trofeo de lectura",
+                                modifier=Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(22.dp)))
+                            Text("¡Terminaste tu aventura!",fontSize=27.sp,fontWeight=FontWeight.Black,color=Violet)
+                            Text("🌱 Al principio pensabas: ${s.prediccion}",color=Ink,fontSize=17.sp,lineHeight=24.sp)
+                            Text("🌟 Ahora piensas: ${s.reflexion}",color=Ink,fontSize=17.sp,lineHeight=24.sp)
+                            if(s.pendientesRevision>0) Text("Tus ideas y opiniones quedaron guardadas para revisión. No tienen una única respuesta correcta.",color=Ink)
+                            Button(onClick=onVolver,shape=RoundedCornerShape(50),colors=ButtonDefaults.buttonColors(containerColor=Violet),
+                                modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text("Volver a mis cuentos ➜",fontWeight=FontWeight.Black,fontSize=18.sp)}
+                            TextButton(onClick={onRepetir(s.versionId)},enabled=enabled){Text("🔁 Leer y explorar otra vez",color=Violet,fontWeight=FontWeight.Bold)}
+                        }
+                        Confeti(s.id, Modifier.matchParentSize(), 60)
+                    }
                 }
                 s.prediccion==null -> {
-                    s.imagenes.firstOrNull { it.uso=="PORTADA" }?.let { RemoteLibraryImage(it.url,it.textoAlternativo,Modifier.fillMaxWidth().aspectRatio(1.35f)) }
+                    s.imagenes.firstOrNull { it.uso=="PORTADA" }?.let { RemoteLibraryImage(it.url,it.textoAlternativo,Modifier.fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(24.dp))) }
                     Text("Antes de leer",fontWeight=FontWeight.Bold,fontSize=22.sp,color=Violet)
                     Text("Mira el título y la portada. ¿Qué crees que sucederá?",fontSize=19.sp,color=Ink)
                     TextoLibre("Mi predicción",enabled,"prediccion-${s.id}","Guardar y empezar a leer",onPrediccion)
@@ -72,8 +92,24 @@ fun LecturaInteractivaScreen(estado: EstadoLectura, onVolver: ()->Unit, onReinte
                 }
                 else -> LecturaEnCurso(s,enabled,onResponder,onFinalizar)
             }
+            // RF-072: el asistente acompaña la lectura abierta; si falla, la lectura sigue igual.
+            if (s.estado=="INICIADA" || s.estado=="EN_CURSO") asistente()
         }
         Spacer(Modifier.height(24.dp))
+    }
+}
+
+/** Avance de la lectura con estrellas: cada actividad resuelta llena la barra. */
+@Composable
+private fun BarraLectura(respondidas: Int, total: Int) {
+    val avance = if (total == 0) 0f else respondidas.toFloat() / total
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("⭐ $respondidas de $total actividades", color = Ink, fontWeight = FontWeight.Black, fontSize = 15.sp)
+        Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(50)).background(Color(0xFFE7E1F5))) {
+            Box(Modifier.fillMaxWidth(avance.coerceIn(0f, 1f)).fillMaxHeight().clip(RoundedCornerShape(50))
+                .background(Brush.horizontalGradient(listOf(Color(0xFFFFC928), Color(0xFF2BC27A)))))
+        }
     }
 }
 
