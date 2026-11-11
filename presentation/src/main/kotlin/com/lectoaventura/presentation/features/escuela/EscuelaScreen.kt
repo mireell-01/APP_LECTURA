@@ -1,5 +1,8 @@
 package com.lectoaventura.presentation.features.escuela
 
+import com.lectoaventura.presentation.components.BotonVerClave
+import com.lectoaventura.presentation.features.iam.screens.avatarEstudiante
+import com.lectoaventura.presentation.components.transformacionClave
 import com.lectoaventura.presentation.components.esFixtureTecnico
 import com.lectoaventura.presentation.components.tituloVisible
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,6 +14,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -46,20 +51,36 @@ import java.io.ByteArrayOutputStream
 @Composable
 fun EscuelaScreen(estado: EstadoEscuela, onCargar: () -> Unit, onDetalle: (String) -> Unit,
                   onCrear: (InstitucionDocente?, ConsentimientoInstitucional?, String, Int, Int) -> Unit,
-                  onMatricular: (String, String, Int, Int, String) -> Unit,
+                  onMatricular: (String, String, Int, Int, String, String) -> Unit,
                   onImportarCsv: (String, String) -> Unit,
                   biblioteca: EstadoBiblioteca, onAsignar: (String, String, String, List<String>) -> Unit,
                   onAsignarMision: (String, String, String, List<String>) -> Unit,
                   onValorar: (String, Int, String, String) -> Unit,
                   onVerHistorial: (String, String) -> Unit, onLimpiarTarjetas: () -> Unit,
                   panelAsistente: @Composable (String) -> Unit = {},
+                  onSugerirComentario: (String, (String) -> Unit) -> Unit = { _, _ -> },
+                  onAutorizarInstitucion: (String) -> Unit = {},
+                  mensajeAutorizacion: String? = null,
+                  onArchivarAula: (String) -> Unit = {},
                   onSalir: () -> Unit) {
+    var confirmarArchivo by remember { mutableStateOf<String?>(null) }
+    confirmarArchivo?.let { id ->
+        AlertDialog(onDismissRequest = { confirmarArchivo = null },
+            title = { Text("¿Archivar esta aula?") },
+            text = { Text("El aula dejará de aparecer en tu lista y quedará de solo lectura. Sus estudiantes ya no podrán entrar con este código.") },
+            confirmButton = { TextButton(onClick = { confirmarArchivo = null; onArchivarAula(id) }) { Text("Archivar") } },
+            dismissButton = { TextButton(onClick = { confirmarArchivo = null }) { Text("Cancelar") } })
+    }
+    var autorizaInstitucion by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var errorImpresion by remember { mutableStateOf<String?>(null) }
     var aulaId by remember { mutableStateOf("") }; var nombre by remember { mutableStateOf("") }
     var alias by remember { mutableStateOf("") }; var pin by remember { mutableStateOf("") }
+    var verPin by remember { mutableStateOf(false) }
     var comentario by remember { mutableStateOf("") }; var grado by remember { mutableIntStateOf(1) }
     var nacimiento by remember { mutableIntStateOf(2018) }; var mes by remember { mutableIntStateOf(1) }
+    var anioTexto by remember { mutableStateOf("2018") }; var mesTexto by remember { mutableStateOf("1") }
+    var avatarNuevo by remember { mutableStateOf("BUHO") }
     var institucionIndex by remember { mutableIntStateOf(0) }
     var errorCsv by remember { mutableStateOf<String?>(null) }
     var selectedStory by remember { mutableStateOf("") }
@@ -127,34 +148,93 @@ fun EscuelaScreen(estado: EstadoEscuela, onCargar: () -> Unit, onDetalle: (Strin
             }
             Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Crear aula", style = MaterialTheme.typography.titleMedium)
-                if (estado.instituciones.isEmpty() || estado.consentimientos.isEmpty()) Text("Tu cuenta aún no está vinculada a una institución con autorización vigente. Un administrador debe completar ese vínculo antes de crear un aula.")
-                else {
+                if (estado.instituciones.isEmpty()) {
+                    // Paso 1: la docente se registra sola; el administrador confirma su colegio (protege a los niños).
+                    Text("✅ Tu cuenta docente ya está creada.", fontWeight = FontWeight.Bold)
+                    Text("Para cuidar los datos de los niños, el administrador de LectoAventura debe vincularte con tu colegio antes de crear aulas. Dale tu correo; cuando te vincule, toca «Comprobar de nuevo».")
+                    OutlinedButton(onClick = onCargar, enabled = !estado.cargando) { Text("Comprobar de nuevo") }
+                } else if (estado.consentimientos.isEmpty()) {
+                    // Paso 2: con el colegio vinculado, la docente registra la autorización institucional.
+                    val inst = estado.instituciones.getOrNull(institucionIndex.coerceAtMost(estado.instituciones.lastIndex))
+                    Text("Tu colegio: ${inst?.nombre ?: "—"}", fontWeight = FontWeight.Bold)
+                    Text("Último paso: registra que tu institución autorizó el uso de LectoAventura con sus estudiantes.")
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = autorizaInstitucion, onCheckedChange = { autorizaInstitucion = it })
+                        Text("Confirmo que mi institución autorizó el tratamiento de los datos de sus estudiantes.")
+                    }
+                    Button(onClick = { inst?.let { onAutorizarInstitucion(it.id) } }, enabled = autorizaInstitucion && inst != null,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Registrar autorización") }
+                    mensajeAutorizacion?.let { Text(it) }
+                } else {
                     val inst = estado.instituciones.getOrNull(institucionIndex.coerceAtMost(estado.instituciones.lastIndex))
                     val consent = estado.consentimientos.firstOrNull { it.institucionId == inst?.id }
                     Text("Institución: ${inst?.nombre ?: "—"}")
                     OutlinedTextField(nombre, { nombre = it }, label = { Text("Nombre del aula") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { (1..6).forEach { n -> FilterChip(selected = grado == n, onClick = { grado = n }, label = { Text("$n°") }) } }
-                    Button(enabled = !estado.cargando && nombre.isNotBlank(), onClick = { onCrear(inst, consent, nombre, grado, 2026) }) { Text("Crear aula") }
+                    Button(enabled = !estado.cargando && nombre.isNotBlank(), onClick = { onCrear(inst, consent, nombre.trim(), grado, 2026); nombre = "" },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text("Crear aula") }
+                    // El aviso queda junto al botón para que se vea que el aula ya se creó.
+                    estado.mensaje?.takeIf { it.startsWith("Aula creada") }?.let { Text("✅ $it. Tócala en «Mis aulas» para matricular.", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
                 }
             } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Text("Mis aulas", style = MaterialTheme.typography.titleLarge); TextButton(onClick = onCargar) { Text("Actualizar") } }
-            estado.aulas.forEach { aula ->
-                Card(onClick = { aulaId = aula.id; onDetalle(aula.id) }, modifier = Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(aula.nombre, style = MaterialTheme.typography.titleMedium); Text("${aula.institucion} · ${aula.grado}° · ${aula.anioLectivo}")
-                    Text("Código ${aula.codigo} · ${aula.estudiantes} estudiantes")
-                } }
+            // Con una sola aula se elige sola; con varias, se indica que hay que tocar una.
+            val aulasActivas = estado.aulas.filter { it.estado == "ACTIVA" }
+            LaunchedEffect(aulasActivas.map { it.id }) {
+                if (aulaId.isNotBlank() && aulasActivas.none { it.id == aulaId }) aulaId = ""
+                if (aulaId.isBlank() && aulasActivas.size == 1) { aulaId = aulasActivas.first().id; onDetalle(aulaId) }
+            }
+            if (aulasActivas.size > 1 && aulaId.isBlank()) Text("👇 Toca un aula para matricular estudiantes y ver su avance.")
+            val archivadas = estado.aulas.size - aulasActivas.size
+            if (archivadas > 0) Text("🗄️ $archivadas ${if (archivadas == 1) "aula archivada" else "aulas archivadas"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            aulasActivas.forEach { aula ->
+                val elegida = aula.id == aulaId
+                Card(onClick = { aulaId = aula.id; onDetalle(aula.id) }, modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = if (elegida) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text((if (elegida) "✅ " else "") + aula.nombre, style = MaterialTheme.typography.titleMedium); Text("${aula.institucion} · ${aula.grado}° · ${aula.anioLectivo}")
+                        Text("Código ${aula.codigo} · ${aula.estudiantes} estudiantes")
+                    }
+                }
             }
             if (aulaId.isNotBlank()) {
                 val aulaSeleccionada = estado.aulas.firstOrNull { it.id == aulaId }
                 Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Matricular estudiante", style = MaterialTheme.typography.titleMedium)
-                    OutlinedTextField(alias, { alias = it }, label = { Text("Alias del estudiante") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(nacimiento.toString(), { it.toIntOrNull()?.let { n -> nacimiento = n } }, label = { Text("Año de nacimiento") }, modifier = Modifier.weight(1f), singleLine = true)
-                        OutlinedTextField(mes.toString(), { it.toIntOrNull()?.let { n -> mes = n } }, label = { Text("Mes") }, modifier = Modifier.weight(1f), singleLine = true)
-                        OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(4) }, label = { Text("PIN") }, modifier = Modifier.weight(1f), singleLine = true, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                    Text("Matricular estudiante en «${aulaSeleccionada?.nombre.orEmpty()}»", style = MaterialTheme.typography.titleMedium)
+                    aulaSeleccionada?.let {
+                        Text("Código del aula: ${it.codigo}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black)
+                        Text("Cada niño entra con «🏫 Entrar con el código de mi aula», este código, su avatar y su PIN.")
                     }
-                    Button(enabled = aulaSeleccionada?.estado == "ACTIVA" && !estado.cargando && alias.isNotBlank() && pin.length == 4, onClick = { onMatricular(aulaId, alias, nacimiento, mes, pin); alias = ""; pin = "" }) { Text("Matricular") }
+                    OutlinedTextField(alias, { alias = it.take(60) }, label = { Text("Alias del estudiante (sin apellidos)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedTextField(anioTexto, { v -> anioTexto = v.filter(Char::isDigit).take(4); anioTexto.toIntOrNull()?.let { nacimiento = it } },
+                            label = { Text("Año de nacimiento") }, modifier = Modifier.weight(1.4f), singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                        OutlinedTextField(mesTexto, { v -> mesTexto = v.filter(Char::isDigit).take(2); mesTexto.toIntOrNull()?.let { mes = it } },
+                            label = { Text("Mes (1-12)") }, modifier = Modifier.weight(1f), singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    }
+                    OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(4) }, label = { Text("PIN de 4 números") }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+                        visualTransformation = transformacionClave(verPin), trailingIcon = { BotonVerClave(verPin) { verPin = !verPin } },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                        supportingText = { Text("Evita 1111, 1234 y el año de nacimiento.") })
+                    Text("Elige su avatar")
+                    listOf("BUHO", "ZORRO", "CONEJO", "OSO", "GATO", "COLIBRI").chunked(3).forEach { fila ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            fila.forEach { codigo ->
+                                FilterChip(selected = avatarNuevo == codigo, onClick = { avatarNuevo = codigo },
+                                    label = { Text(avatarEstudiante(codigo) + " " + codigo.lowercase().replaceFirstChar { it.uppercase() }) })
+                            }
+                        }
+                    }
+                    Button(enabled = aulaSeleccionada?.estado == "ACTIVA" && !estado.cargando && alias.isNotBlank() && pin.length == 4,
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                        onClick = { onMatricular(aulaId, alias, nacimiento, mes, pin, avatarNuevo); alias = ""; pin = "" }) { Text("Matricular") }
+                    if (aulaSeleccionada?.estado == "ACTIVA") TextButton(onClick = { confirmarArchivo = aulaId }, enabled = !estado.cargando) {
+                        Text("🗄️ Archivar esta aula (por ejemplo, si la creaste por error)")
+                    }
+                    estado.error?.let { Text("⚠️ $it", color = MaterialTheme.colorScheme.error) }
+                    estado.mensaje?.takeIf { !it.startsWith("Aula creada") }?.let { Text("✅ $it", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold) }
                 } }
                 Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Matrícula masiva desde CSV", style = MaterialTheme.typography.titleMedium)
@@ -288,6 +368,7 @@ fun EscuelaScreen(estado: EstadoEscuela, onCargar: () -> Unit, onDetalle: (Strin
                     Text("${r.alias} · ${tituloVisible(r.titulo)}", style = MaterialTheme.typography.titleMedium); Text(r.enunciado)
                     r.contenido.values.forEach { Text(it) }; if (r.pistasUsadas > 0) Text("Pistas usadas: ${r.pistasUsadas}")
                     OutlinedTextField(comentario, { comentario = it }, label = { Text("Comentario para el estudiante") }, modifier = Modifier.fillMaxWidth())
+                    TextButton(enabled = !estado.cargando, onClick = { onSugerirComentario(r.id) { comentario = it } }) { Text("✨ Sugerir un comentario (borrador para revisar)") }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { (1..3).forEach { level -> Button(enabled = !estado.cargando, onClick = { onValorar(r.id, level, comentario, aulaId) }) { Text("${level}: ${estado.rubrica.firstOrNull { it.nivel == level }?.nombre ?: "Nivel"}") } } }
                 } } }
             }

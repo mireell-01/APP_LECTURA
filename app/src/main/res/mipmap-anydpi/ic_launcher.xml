@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- minSdk 26 admite iconos adaptativos en todos los dispositivos soportados. -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Fondo morado y búho lector dibujados para LectoAventura; el búho queda en la zona segura. -->
-    <background android:drawable="@drawable/ic_app_fondo" />
-    <foreground android:drawable="@drawable/ic_app_frente" />
+    <background android:drawable="@drawable/logo_magico" />
+    <foreground android:drawable="@android:color/transparent" />
 </adaptive-icon>

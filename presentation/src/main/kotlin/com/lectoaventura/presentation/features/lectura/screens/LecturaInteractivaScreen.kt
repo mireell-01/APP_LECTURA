@@ -24,11 +24,15 @@ import com.lectoaventura.presentation.features.lectura.viewmodels.EstadoLectura
 import com.lectoaventura.presentation.features.inicio.screens.RemoteLibraryImage
 import com.lectoaventura.presentation.components.OpcionRespuesta
 import com.lectoaventura.presentation.components.Confeti
+import com.lectoaventura.presentation.components.BotonDictar
+import com.lectoaventura.presentation.components.BotonEscuchar
+import com.lectoaventura.presentation.components.rememberLectorVoz
 import com.lectoaventura.presentation.components.SonidoAlMostrar
 import com.lectoaventura.presentation.components.entradaConRebote
 import com.lectoaventura.presentation.R
 import androidx.compose.foundation.Image
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.painterResource
 import kotlin.math.roundToInt
@@ -44,6 +48,11 @@ fun LecturaInteractivaScreen(estado: EstadoLectura, onVolver: ()->Unit, onReinte
     BackHandler(onBack=onVolver)
     val s=estado.sesion
     val enabled=!estado.cargando && !estado.puedeReintentar
+    // Se decide aquí si el niño está leyendo el texto, para mostrar el título junto a la portada.
+    var leyendo by rememberSaveable(s?.id,s?.actividad?.id) { mutableStateOf(s?.actividad?.momento!="ANTES") }
+    val portada=s?.imagenes?.firstOrNull { it.uso=="PORTADA" }
+    val conPortada=s!=null && portada!=null && estado.resultado==null && s.estado !in setOf("FINALIZADA","ABANDONADA") &&
+        (s.prediccion==null || leyendo)
     val scrollState=rememberScrollState()
     val keyboard=LocalSoftwareKeyboardController.current
     LaunchedEffect(estado.resultado) {
@@ -54,7 +63,7 @@ fun LecturaInteractivaScreen(estado: EstadoLectura, onVolver: ()->Unit, onReinte
     }
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFEDE6FF), Paper, Color(0xFFFFF7EC)))).verticalScroll(scrollState).padding(20.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
         TextButton(onClick=onVolver) { Text("‹ Volver a mis cuentos",color=Violet,fontWeight=FontWeight.Black,fontSize=16.sp) }
-        Text(s?.titulo?.let(::tituloVisible) ?: "Preparamos tu aventura…",fontSize=28.sp,lineHeight=33.sp,fontWeight=FontWeight.Black,color=Ink)
+        if(!conPortada) Text(s?.titulo?.let(::tituloVisible) ?: "Preparamos tu aventura…",fontSize=28.sp,lineHeight=33.sp,fontWeight=FontWeight.Black,color=Ink)
         if (estado.cargando) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Violet)
         estado.error?.let { Text(it,color=MaterialTheme.colorScheme.error); if(estado.puedeReintentar) Button(onClick=onReintentar,enabled=!estado.cargando){Text("Volver a intentar el envío")} }
         if (s!=null) {
@@ -81,8 +90,8 @@ fun LecturaInteractivaScreen(estado: EstadoLectura, onVolver: ()->Unit, onReinte
                     }
                 }
                 s.prediccion==null -> {
-                    s.imagenes.firstOrNull { it.uso=="PORTADA" }?.let { RemoteLibraryImage(it.url,it.textoAlternativo,Modifier.fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(24.dp))) }
                     Text("Antes de leer",fontWeight=FontWeight.Bold,fontSize=22.sp,color=Violet)
+                    portada?.let { PortadaConTitulo(it.url,it.textoAlternativo,tituloVisible(s.titulo)) }
                     Text("Mira el título y la portada. ¿Qué crees que sucederá?",fontSize=19.sp,color=Ink)
                     TextoLibre("Mi predicción",enabled,"prediccion-${s.id}","Guardar y empezar a leer",onPrediccion)
                 }
@@ -90,7 +99,7 @@ fun LecturaInteractivaScreen(estado: EstadoLectura, onVolver: ()->Unit, onReinte
                     val r=estado.resultado
                     ResultadoRespuesta(r,enabled,onContinuar) { ApoyoDePista(r) }
                 }
-                else -> LecturaEnCurso(s,enabled,onResponder,onFinalizar)
+                else -> LecturaEnCurso(s,enabled,leyendo,{ leyendo=it },onResponder,onFinalizar)
             }
             // RF-072: el asistente acompaña la lectura abierta; si falla, la lectura sigue igual.
             if (s.estado=="INICIADA" || s.estado=="EN_CURSO") asistente()
@@ -114,15 +123,17 @@ private fun BarraLectura(respondidas: Int, total: Int) {
 }
 
 @Composable
-private fun LecturaEnCurso(s: SesionLectura, enabled: Boolean, onResponder: (RespuestaLectura)->Unit,onFinalizar: (String)->Unit) {
+private fun LecturaEnCurso(s: SesionLectura, enabled: Boolean, leyendo: Boolean, cambiarLeyendo: (Boolean)->Unit,
+    onResponder: (RespuestaLectura)->Unit,onFinalizar: (String)->Unit) {
     val item=s.actividad
-    var leyendo by rememberSaveable(s.id,item?.id) { mutableStateOf(item?.momento!="ANTES") }
     val momento=when(item?.momento){"ANTES"->"Antes de leer";"DURANTE"->"Mientras leemos";else->"Después de leer"}
     Text(momento,fontWeight=FontWeight.Bold,fontSize=22.sp,color=Violet)
+    val voz=rememberLectorVoz()
     if(leyendo) {
         val paragraphs=s.oraciones.groupBy { it.parrafo }.values.toList()
         val illustrations=s.imagenes.filter { it.uso=="ILUSTRACION" }
-        s.imagenes.firstOrNull { it.uso=="PORTADA" }?.let { RemoteLibraryImage(it.url,it.textoAlternativo,Modifier.fillMaxWidth().aspectRatio(1.35f)) }
+        s.imagenes.firstOrNull { it.uso=="PORTADA" }?.let { PortadaConTitulo(it.url,it.textoAlternativo,tituloVisible(s.titulo)) }
+        BotonEscuchar(voz,s.oraciones.joinToString(" "){it.texto},"🔊 Escuchar el cuento")
         paragraphs.forEachIndexed { index, sentences ->
             val highlighted=s.ultimoResultado?.takeIf { !it.cerrada }?.parrafosApoyo?.any { it.parrafo==sentences.first().parrafo }==true
             Text(sentences.joinToString(" "){it.texto},fontSize=21.sp,lineHeight=32.sp,color=Ink,
@@ -130,10 +141,11 @@ private fun LecturaEnCurso(s: SesionLectura, enabled: Boolean, onResponder: (Res
             // Las ilustraciones interiores se muestran entre párrafos, sin recortarlas.
             if(index==paragraphs.size/2) illustrations.forEach { RemoteLibraryImage(it.url,it.textoAlternativo,Modifier.fillMaxWidth().aspectRatio(1.35f)) }
         }
-        Button(onClick={leyendo=false},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(if(item==null) "Ya terminé de leer" else "Explorar la pregunta")}
+        Button(onClick={cambiarLeyendo(false)},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(if(item==null) "Ya terminé de leer" else "Explorar la pregunta")}
     } else if(item!=null) {
-        TextButton(onClick={leyendo=true},enabled=s.oraciones.isNotEmpty()){Text("Volver al texto")}
-        s.ultimoResultado?.takeIf { !it.cerrada }?.let { Text("Pista ${it.pistasUsadas}: ${it.retroalimentacion}",color=Violet); ApoyoDePista(it) }
+        TextButton(onClick={cambiarLeyendo(true)},enabled=s.oraciones.isNotEmpty()){Text("Volver al texto")}
+        s.ultimoResultado?.takeIf { !it.cerrada }?.let { PistaDestacada(it.pistasUsadas,it.retroalimentacion,Violet); ApoyoDePista(it) }
+        BotonEscuchar(voz,item.enunciado+" "+item.opciones.joinToString(". "){it.texto},"🔊 Escuchar la pregunta")
         key(item.id) { Actividad(item,s,enabled,onResponder) }
     } else {
         Text("Antes pensabas: ${s.prediccion}",color=Ink,fontSize=18.sp)
@@ -144,10 +156,12 @@ private fun LecturaEnCurso(s: SesionLectura, enabled: Boolean, onResponder: (Res
 
 @Composable
 private fun ApoyoDePista(resultado: ResultadoLectura) {
-    resultado.referenciaTexto?.let { Text(it,color=Violet,fontWeight=FontWeight.Bold) }
+    // La referencia se omite si la pista ya nombra el párrafo; así no se repite la misma indicación.
+    resultado.referenciaTexto?.takeUnless { resultado.retroalimentacion.contains("párrafo",ignoreCase=true) || resultado.parrafosApoyo.isNotEmpty() }
+        ?.let { Text("📍 $it",color=Violet,fontWeight=FontWeight.Bold) }
     resultado.parrafosApoyo.forEach { paragraph ->
         Column(Modifier.fillMaxWidth().background(Color(0xFFFFF0B8),RoundedCornerShape(12.dp)).padding(12.dp)) {
-            Text("Párrafo ${paragraph.parrafo} · Vuelve a explorar",color=Ink,fontWeight=FontWeight.Bold)
+            Text("📖 Párrafo ${paragraph.parrafo}",color=Ink,fontWeight=FontWeight.Bold)
             Text(paragraph.texto,color=Ink,fontSize=20.sp,lineHeight=29.sp)
         }
     }
@@ -156,6 +170,7 @@ private fun ApoyoDePista(resultado: ResultadoLectura) {
 @Composable
 private fun TextoLibre(label: String, enabled: Boolean, key: String, button: String,onSubmit:(String)->Unit) {
     var text by rememberSaveable(key) { mutableStateOf("") }
+    BotonDictar({ text=(text+" "+it).trim().take(500) },enabled)
     OutlinedTextField(value=text,onValueChange={if(it.length<=500)text=it},label={Text(label)},enabled=enabled,modifier=Modifier.fillMaxWidth(),minLines=3,supportingText={Text("${text.length}/500 · Evita escribir datos personales")})
     Button(onClick={onSubmit(text.trim())},enabled=enabled && text.isNotBlank(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(button)}
 }
@@ -192,14 +207,24 @@ private fun Actividad(item: ActividadLectura,s: SesionLectura,enabled:Boolean,on
                 }
             }
         }
-        "ESCRITURA" -> OutlinedTextField(value=text,onValueChange={if(it.length<=500)text=it},enabled=enabled,label={Text("Mi idea")},modifier=Modifier.fillMaxWidth(),minLines=3,supportingText={Text("${text.length}/500 · Evita datos personales")})
+        "ESCRITURA" -> { BotonDictar({ text=(text+" "+it).trim().take(500) },enabled); OutlinedTextField(value=text,onValueChange={if(it.length<=500)text=it},enabled=enabled,label={Text("Mi idea")},modifier=Modifier.fillMaxWidth(),minLines=3,supportingText={Text("${text.length}/500 · Evita datos personales")}) }
     }
     if(item.requiereJustificacion) {
         Text("¿Por qué piensas eso?",fontWeight=FontWeight.Bold,color=Ink)
         if(s.rangoEdad=="R1") item.justificaciones.forEach { option -> OpcionRespuesta(texto=option.texto,seleccionada=whyId==option.id,onSeleccionar={whyId=option.id},enabled=enabled) }
-        else OutlinedTextField(value=why,onValueChange={if(it.length<=500)why=it},enabled=enabled,label={Text("Mi razón")},modifier=Modifier.fillMaxWidth(),minLines=2,supportingText={Text("${why.length}/500")})
+        else { BotonDictar({ why=(why+" "+it).trim().take(500) },enabled); OutlinedTextField(value=why,onValueChange={if(it.length<=500)why=it},enabled=enabled,label={Text("Mi razón")},modifier=Modifier.fillMaxWidth(),minLines=2,supportingText={Text("${why.length}/500")}) }
     }
     val answerReady=when(item.modalidad){"ESCRITURA"->text.isNotBlank();"ORDENAMIENTO"->ordered.isNotEmpty();else->selected.isNotEmpty()}
     val whyReady=!item.requiereJustificacion || if(s.rangoEdad=="R1")whyId!=null else why.isNotBlank()
     Button(onClick={onResponder(RespuestaLectura(opcionIds=if(item.modalidad=="ORDENAMIENTO")ordered else if(item.modalidad=="SELECCION")selected else emptyList(),oracionIds=if(item.modalidad=="EVIDENCIA")selected else emptyList(),texto=text,justificacion=why,justificacionOpcionId=whyId))},enabled=enabled && answerReady && whyReady,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(if(item.modalidad=="ESCRITURA") "Guardar mi idea" else "Comprobar mi respuesta")}
+}
+
+/** Portada del cuento con su título justo debajo, en una misma tarjeta. */
+@Composable
+private fun PortadaConTitulo(url: String, alternativo: String, titulo: String) {
+    Column(Modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(Color.White)) {
+        RemoteLibraryImage(url, alternativo, Modifier.fillMaxWidth().aspectRatio(1.45f))
+        Text(titulo, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black, color = Ink,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp))
+    }
 }

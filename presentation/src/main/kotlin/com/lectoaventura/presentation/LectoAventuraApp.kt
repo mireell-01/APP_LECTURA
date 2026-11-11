@@ -5,6 +5,7 @@ import com.lectoaventura.presentation.features.iam.screens.CuentaEstudianteScree
 import com.lectoaventura.domain.features.iam.AventuraEducativa
 import com.lectoaventura.domain.features.iam.MapaAventura
 import androidx.compose.runtime.key
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -65,6 +66,7 @@ fun LectoAventuraApp(
     onGestionIam: (SolicitudIam) -> Unit = {},
     onLimpiarGestion: () -> Unit = {},
     onBuscarFamilia: () -> Unit = {},
+    onBuscarAula: (String) -> Unit = {},
     onAccederCuenta: (String, String, Int?) -> Unit = { _, _, _ -> },
     onRecuperarEstudiante: (String) -> Unit = {},
     aventura: AventuraEducativa = AventuraEducativa(),
@@ -101,7 +103,8 @@ fun LectoAventuraApp(
     onHistorialEstudiante: (String, String) -> Unit = { _, _ -> },
     onLimpiarTarjetasDocente: () -> Unit = {},
     onCrearAula: (InstitucionDocente?, ConsentimientoInstitucional?, String, Int, Int) -> Unit = { _, _, _, _, _ -> },
-    onMatricularAula: (String, String, Int, Int, String) -> Unit = { _, _, _, _, _ -> },
+    onMatricularAula: (String, String, Int, Int, String, String) -> Unit = { _, _, _, _, _, _ -> },
+    onArchivarAula: (String) -> Unit = {},
     onImportarCsvAula: (String, String) -> Unit = { _, _ -> },
     onValorarRespuesta: (String, Int, String, String) -> Unit = { _, _, _, _ -> },
     diagnostico: EstadoDiagnostico = EstadoDiagnostico(),
@@ -118,8 +121,25 @@ fun LectoAventuraApp(
     avatarGuardando: String? = null,
     errorAvatar: String? = null,
     onElegirAvatar: (String) -> Unit = {},
+    onSugerirComentario: (String, (String) -> Unit) -> Unit = { _, _ -> },
 ) {
     var formularioIam by remember { mutableStateOf<FormularioIam?>(null) }
+    // Al crear una cuenta adulta se entra sola. La contraseña vive solo en memoria hasta ese momento.
+    var registroPendiente by remember { mutableStateOf<Triple<String, String, Int>?>(null) }
+    val enviarFormulario: (SolicitudIam) -> Unit = { solicitud ->
+        if (solicitud is SolicitudIam.Registro)
+            registroPendiente = Triple(solicitud.correo.trim(), solicitud.password, gestionIam.completadas)
+        onGestionIam(solicitud)
+    }
+    LaunchedEffect(gestionIam.cargando, gestionIam.completadas, gestionIam.error) {
+        val pendiente = registroPendiente ?: return@LaunchedEffect
+        if (gestionIam.cargando) return@LaunchedEffect
+        registroPendiente = null
+        if (!gestionIam.error && gestionIam.completadas > pendiente.third) {
+            formularioIam = null
+            onEntrar(pendiente.first, pendiente.second, "")
+        }
+    }
     var acceso by rememberSaveable { mutableStateOf<String?>(null) }
     var avisoModulo by rememberSaveable { mutableStateOf(false) }
     BackHandler(enabled = acceso != null && acceso != "ESTUDIANTE" && estadoAcceso.sesion == null) {
@@ -178,37 +198,67 @@ fun LectoAventuraApp(
         } else if (acceso == "FAMILIAR") {
             val sesionFamiliar = estadoAcceso.sesion
             when {
-                sesionFamiliar != null -> PanelIamScreen(sesionFamiliar, gestionIam, onGestionIam, onLimpiarGestion, panelAsistenteFamilia) {
+                sesionFamiliar != null -> PanelIamScreen(sesionFamiliar, gestionIam, onGestionIam, onLimpiarGestion, panelAsistenteFamilia,
+                    onLeerEnCasa = { onSalir(); onLimpiarEstudiante(); acceso = "CASA" }) {
                     acceso = null
                     onSalir()
                     onLimpiarEstudiante()
                 }
                 formularioIam != null -> FormularioIamScreen(formularioIam!!, RolAdulto.FAMILIAR, gestionIam,
-                    onEnviar = onGestionIam, onVolver = { formularioIam = null; onLimpiarGestion() })
+                    onEnviar = enviarFormulario, onVolver = { formularioIam = null; onLimpiarGestion() })
                 else -> AccesoScreen("FAMILIAR", onVolver = { acceso = null; onLimpiarAcceso() },
                     estado = estadoAcceso, onEntrar = onEntrar, onFormulario = { formularioIam = it })
             }
     } else if (acceso == "DOCENTE") {
         val docente = estadoAcceso.sesion?.roles?.contains(RolAdulto.DOCENTE) == true
+        // Cuando la docente registra la autorización institucional, se recarga su panel de aulas.
+        LaunchedEffect(gestionIam.completadas) { if (docente) onCargarEscuela() }
         when {
-            docente -> EscuelaScreen(escuela, onCargarEscuela, onDetalleAula, onCrearAula, onMatricularAula, onImportarCsvAula, biblioteca, onAsignarAula, onAsignarMisionAula, onValorarRespuesta, onHistorialEstudiante, onLimpiarTarjetasDocente, panelAsistenteAula) {
+            docente -> EscuelaScreen(escuela, onCargarEscuela, onDetalleAula, onCrearAula, onMatricularAula, onImportarCsvAula, biblioteca, onAsignarAula, onAsignarMisionAula, onValorarRespuesta, onHistorialEstudiante, onLimpiarTarjetasDocente, panelAsistenteAula, onSugerirComentario,
+                onAutorizarInstitucion = { institucionId ->
+                    onGestionIam(SolicitudIam.Consentir("INSTITUCIONAL", "menores-v1",
+                        "Autorización institucional confirmada por la docente en LectoAventura", institucionId, true))
+                },
+                mensajeAutorizacion = gestionIam.mensaje, onArchivarAula = onArchivarAula) {
                 acceso = null; onSalir(); onLimpiarEstudiante()
             }
             estadoAcceso.sesion != null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Esta cuenta no tiene el rol docente.")
                 Button(onClick = { acceso = null; onSalir() }) { Text("Volver") }
             }
+            formularioIam != null -> FormularioIamScreen(formularioIam!!, RolAdulto.DOCENTE, gestionIam,
+                onEnviar = enviarFormulario, onVolver = { formularioIam = null; onLimpiarGestion() })
             else -> AccesoScreen("DOCENTE", onVolver = { acceso = null; onLimpiarAcceso() },
                 estado = estadoAcceso, onEntrar = onEntrar, onFormulario = { formularioIam = it })
         }
+    } else if (acceso == "AULA") {
+        // Estudiantes matriculados por su docente: código de aula de la tarjeta, avatar y PIN.
+        AccesoEstudianteScreen(estudiante,
+            onVolver = {
+                when {
+                    estudiante.perfil != null -> onVolverEstudiante()
+                    estudiante.aula != null -> onLimpiarEstudiante()
+                    else -> { acceso = null; onLimpiarEstudiante() }
+                }
+            },
+            onBuscar = {}, onSeleccionar = onElegirPerfil, onEntrar = onEntrarEstudiante,
+            modoAula = true, onBuscarAula = onBuscarAula)
+    } else if (acceso == "CASA") {
+        // Perfiles creados por la familia: el niño elige su avatar y escribe su PIN en el celular vinculado.
+        AccesoEstudianteScreen(estudiante,
+            onVolver = { if (estudiante.perfil != null) onVolverEstudiante() else { acceso = null; onLimpiarEstudiante() } },
+            onBuscar = onBuscarFamilia, onSeleccionar = onElegirPerfil, onEntrar = onEntrarEstudiante,
+            onVincular = { onLimpiarEstudiante(); formularioIam = null; acceso = "FAMILIAR" })
     } else {
         CuentaEstudianteScreen(estudiante, onAccederCuenta, onLimpiarEstudiante, onRecuperarEstudiante,
             onConfigurarAdulto = { formularioIam = null; acceso = "FAMILIAR" },
-            onAccesoDocente = { formularioIam = null; acceso = "DOCENTE"; onLimpiarAcceso() })
+            onAccesoDocente = { formularioIam = null; acceso = "DOCENTE"; onLimpiarAcceso() },
+            onLeerEnCasa = { onLimpiarEstudiante(); acceso = "CASA" },
+            onEntrarAula = { onLimpiarEstudiante(); acceso = "AULA" })
         }
         if (avisoModulo) AlertDialog(onDismissRequest = { avisoModulo = false },
             title = { Text("¡Ya estás dentro!") },
-            text = { Text("Tu acceso está listo. Las lecturas, actividades y logros se habilitarán en los siguientes módulos.") },
+            text = { Text("Tu acceso está listo. Explora tus mundos, cuentos y progreso desde el inicio.") },
             confirmButton = { TextButton(onClick = { avisoModulo = false }) { Text("Entendido") } })
     }
 }

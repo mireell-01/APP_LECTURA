@@ -129,7 +129,10 @@ class EstudianteViewModel(private val repository: AccesoEstudianteRepository) : 
             publicar {
                 estado = when (result) {
                     is ResultadoEstudiante.Correcto -> EstadoEstudiante(aula = result.valor)
-                    is ResultadoEstudiante.Fallo -> EstadoEstudiante(mensaje = "No pudimos abrir tus perfiles de casa. Pide a tu familiar que revise la conexión y vincule este celular desde su cuenta.")
+                    is ResultadoEstudiante.Fallo -> EstadoEstudiante(mensaje = when (result.error) {
+                        ErrorEstudiante.SIN_CONEXION -> "No pudimos conectar con el servidor. Revisa la conexión y vuelve a intentarlo."
+                        else -> "Este celular todavía no está vinculado. Pide a tu familiar que entre con su cuenta y toque «Vincular este celular»."
+                    })
                 }
             }
         }

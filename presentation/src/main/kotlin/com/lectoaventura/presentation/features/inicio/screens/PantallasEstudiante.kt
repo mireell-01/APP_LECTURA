@@ -255,20 +255,25 @@ internal fun FilaCuento(titulo: String, abierta: Boolean, leido: Boolean, indice
 /** Nivel lector con escudo, puntos y barra hacia el siguiente nivel. */
 @Composable
 internal fun TarjetaNivel(p: PasaporteLector) {
-    Column(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).background(Color.White)
-        .border(2.dp, Color(0xFFEDE6FF), RoundedCornerShape(28.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val escudo = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 34.dp, bottomEnd = 34.dp)
+    val faltan = (p.puntosSiguienteNivel - p.puntos).coerceAtLeast(0)
+    Column(Modifier.fillMaxWidth().shadow(8.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp))
+        .background(Brush.linearGradient(listOf(Color(0xFF8A5CFF), Color(0xFF5B2EEA), Color(0xFF3F1FC2)))).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Box(Modifier.size(64.dp).clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 32.dp, bottomEnd = 32.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF9AA6C4), Color(0xFF4F5D80)))).border(3.dp, Color(0xFFD7DEEE),
-                    RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 32.dp, bottomEnd = 32.dp)), contentAlignment = Alignment.Center) {
-                Text("${p.nivelLector}", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
+            Box(Modifier.size(70.dp).shadow(6.dp, escudo).clip(escudo)
+                .background(Brush.verticalGradient(listOf(Color(0xFFFFE57A), Color(0xFFFFB300)))).border(3.dp, Color.White, escudo),
+                contentAlignment = Alignment.Center) {
+                Text("${p.nivelLector}", color = Color(0xFF6B3A00), fontSize = 30.sp, fontWeight = FontWeight.Black)
             }
             Column(Modifier.weight(1f)) {
-                Text("Nivel lector ${p.nivelLector}", color = Tinta, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                Text("${p.puntos} puntos de ${p.puntosSiguienteNivel}", color = Tinta, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("Nivel lector ${p.nivelLector}", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
+                Text("⭐ ${p.puntos} puntos de ${p.puntosSiguienteNivel}", color = Oro, fontSize = 16.sp, fontWeight = FontWeight.Black)
             }
         }
-        BarraAvance(if (p.puntosSiguienteNivel == 0) 0f else p.puntos.toFloat() / p.puntosSiguienteNivel, alto = 14.dp, color = Morado)
+        BarraAvance(if (p.puntosSiguienteNivel == 0) 0f else p.puntos.toFloat() / p.puntosSiguienteNivel, alto = 14.dp, color = Oro)
+        Text(if (faltan == 0) "¡Listo para subir de nivel!" else "Te faltan $faltan puntos para el nivel ${p.nivelLector + 1}",
+            color = Color.White.copy(alpha = .9f), fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -276,21 +281,25 @@ internal fun TarjetaNivel(p: PasaporteLector) {
 @Composable
 internal fun CuadrosLogros(p: PasaporteLector) {
     val datos = listOf(
-        Triple("📅", "Racha actual", "${p.diasRacha} ${if (p.diasRacha == 1) "día" else "días"}"),
-        Triple("🏆", "Mejor racha", "${p.mejorRacha} ${if (p.mejorRacha == 1) "día" else "días"}"),
-        Triple("📚", "Mundos completados", "${p.mundosCompletados.size}"),
-        Triple("🏅", "Insignias", "${p.insignias.size}"),
+        Triple("🔥", "Racha actual", "${p.diasRacha} ${if (p.diasRacha == 1) "día" else "días"}") to listOf(Color(0xFFFF8A3D), Color(0xFFFFB86B)),
+        Triple("🏆", "Mejor racha", "${p.mejorRacha} ${if (p.mejorRacha == 1) "día" else "días"}") to listOf(Color(0xFFF2B705), Color(0xFFFFD95A)),
+        Triple("🗺️", "Mundos completados", "${p.mundosCompletados.size} de 5") to listOf(Color(0xFF12A36B), Color(0xFF55D6A0)),
+        Triple("🏅", "Insignias", "${p.insignias.size}") to listOf(Color(0xFFE5486B), Color(0xFFFF8FA8)),
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         datos.chunked(2).forEach { fila ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                fila.forEach { (emoji, titulo, valor) ->
-                    Row(Modifier.weight(1f).heightIn(min = 78.dp).shadow(3.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
-                        .background(Color.White).padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(emoji, fontSize = 30.sp)
+                fila.forEach { (dato, colores) ->
+                    val (emoji, titulo, valor) = dato
+                    Row(Modifier.weight(1f).heightIn(min = 86.dp).shadow(5.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
+                        .background(Brush.linearGradient(colores)).padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = .3f)), contentAlignment = Alignment.Center) {
+                            Text(emoji, fontSize = 24.sp)
+                        }
                         Column {
-                            Text(titulo, color = Tinta, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 15.sp)
-                            Text(valor, color = Tinta, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                            Text(titulo, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 15.sp)
+                            Text(valor, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
                         }
                     }
                 }

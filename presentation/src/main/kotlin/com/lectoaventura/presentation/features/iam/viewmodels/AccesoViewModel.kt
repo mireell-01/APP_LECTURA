@@ -184,7 +184,7 @@ class AccesoViewModel(private val repository: AccesoAdultoRepository, gestionRep
             val resultado = gestionar(solicitud)
             val actualizar = resultado is ResultadoIam.Correcto && when (solicitud) {
                 is SolicitudIam.Consentir, is SolicitudIam.Revocar, is SolicitudIam.CrearPerfil,
-                is SolicitudIam.CambiarPin, is SolicitudIam.Eliminar -> true
+                is SolicitudIam.CambiarPin, is SolicitudIam.Eliminar, is SolicitudIam.VincularCuentaEstudiante -> true
                 else -> false
             }
             val lista = if (actualizar) gestionar(SolicitudIam.Consultar) else null

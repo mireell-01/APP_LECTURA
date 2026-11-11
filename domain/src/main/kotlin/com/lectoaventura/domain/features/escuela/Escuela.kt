@@ -32,4 +32,8 @@ interface EscuelaRepository {
     fun asignar(aulaId:String,input:NuevaAsignacion)
     fun pendientes(aulaId:String):Pair<List<RespuestaDocente>,List<RubricaDocente>>
     fun valorar(respuestaId:String,nivel:Int,retroalimentacion:String)
+    /** RF-075: borrador sugerido para la docente; ella lo revisa antes de guardarlo. */
+    fun borradorRetroalimentacion(respuestaId:String):String = ""
+    /** Archiva un aula propia; queda de solo lectura. */
+    fun archivar(aulaId:String) {}
 }

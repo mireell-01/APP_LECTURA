@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,30 +38,42 @@ private val LibraryMuted = Color(0xFF8065B0)
 @Composable
 fun BibliotecaScreen(
     cuentos: List<CuentoBiblioteca>, cargando: Boolean, error: String?,
-    edad: Int?, dificultad: Int?, onEdad: (Int?) -> Unit, onDificultad: (Int?) -> Unit,
     onReintentar: () -> Unit, onAbrir: (CuentoBiblioteca) -> Unit,
 ) {
+    // Filtros en el propio teléfono: cada chip muestra cuántos cuentos hay y los vacíos no se pueden elegir.
+    var edad by rememberSaveable { mutableStateOf<String?>(null) }
+    var dificultad by rememberSaveable { mutableStateOf<Int?>(null) }
+    val conDificultad = cuentos.filter { dificultad == null || it.dificultad == dificultad }
+    val conEdad = cuentos.filter { edad == null || it.rangoEdad == edad }
+    val visibles = conEdad.filter { dificultad == null || it.dificultad == dificultad }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Lecturas por edad", color = LibraryInk, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(null to "Todas", 6 to "6–7", 8 to "8–9", 10 to "10–12").forEach { (value,label) ->
-                FilterChip(selected = edad == value, onClick = { onEdad(value) }, label = { Text(label) })
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOf(null to "Todas", "R1" to "6–7 años", "R2" to "8–9 años", "R3" to "10–12 años").forEach { (value, label) ->
+                val total = conDificultad.count { value == null || it.rangoEdad == value }
+                ChipFiltro(label, total, edad == value) { edad = value }
             }
         }
         Text("Dificultad", color = LibraryInk, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             (listOf(null) + (1..5).map { it as Int? }).forEach { value ->
-                FilterChip(selected = dificultad == value, onClick = { onDificultad(value) }, label = { Text(value?.toString() ?: "Todas") })
+                val total = conEdad.count { value == null || it.dificultad == value }
+                ChipFiltro(value?.let { "★".repeat(it) } ?: "Todas", total, dificultad == value) { dificultad = value }
             }
         }
+        if (cuentos.isNotEmpty()) Text(
+            if (visibles.size == 1) "1 cuento para leer" else "${visibles.size} cuentos para leer",
+            color = LibraryViolet, fontWeight = FontWeight.Black, fontSize = 15.sp,
+        )
         when {
             cargando && cuentos.isEmpty() -> Box(Modifier.fillMaxWidth().padding(28.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = LibraryViolet) }
             error != null && cuentos.isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("No pudimos cargar los cuentos. Comprueba tu conexión e inténtalo de nuevo.", color = LibraryMuted)
                 TextButton(onClick = onReintentar) { Text("Volver a intentar") }
             }
-            cuentos.isEmpty() -> Text("Aún no hay cuentos publicados para estos filtros. Prueba otra edad o dificultad.", color = LibraryMuted)
-            else -> cuentos.forEach { cuento ->
+            cuentos.isEmpty() -> Text("Todavía no hay cuentos publicados. Vuelve pronto.", color = LibraryMuted)
+            visibles.isEmpty() -> TextButton(onClick = { edad = null; dificultad = null }) { Text("No hay cuentos con esa combinación. Ver todos") }
+            else -> visibles.forEach { cuento ->
                 Card(onClick = { onAbrir(cuento) }, shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
                     Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         RemoteLibraryImage(cuento.portada, "Portada: ${tituloVisible(cuento.titulo)}", Modifier.width(108.dp).height(140.dp).clip(RoundedCornerShape(16.dp)))
@@ -122,6 +136,18 @@ internal fun RemoteLibraryImage(url:String?, description:String, modifier:Modifi
                 if (!loading && !url.isNullOrBlank()) TextButton(onClick={retry++}) { Text("Reintentar imagen") }
             }
     }
+}
+
+@Composable
+private fun ChipFiltro(texto: String, total: Int, elegido: Boolean, onClick: () -> Unit) {
+    FilterChip(
+        selected = elegido, onClick = onClick, enabled = total > 0 || elegido,
+        label = { Text("$texto · $total", fontWeight = if (elegido) FontWeight.Black else FontWeight.Medium) },
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = LibraryViolet, selectedLabelColor = Color.White,
+            containerColor = Color.White, labelColor = LibraryInk,
+        ),
+    )
 }
 
 private fun labelEdad(value:String)=when(value){"R1"->"6–7 años";"R2"->"8–9 años";else->"10–12 años"}

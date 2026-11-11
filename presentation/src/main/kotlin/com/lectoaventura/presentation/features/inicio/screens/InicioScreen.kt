@@ -1,5 +1,7 @@
 package com.lectoaventura.presentation.features.inicio.screens
 
+import com.lectoaventura.presentation.components.BotonEscuchar
+import com.lectoaventura.presentation.components.rememberLectorVoz
 import com.lectoaventura.presentation.components.OpcionRespuesta
 import com.lectoaventura.presentation.components.esFixtureTecnico
 import com.lectoaventura.presentation.components.BuhoAnimado
@@ -106,6 +108,10 @@ fun InicioScreen(
     onElegirAvatar: (String) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    // Al abrir Progreso se piden los datos al servidor: el niño siempre ve sus puntos al día.
+    LaunchedEffect(tab, perfilEstudiante?.id) {
+        if ((tab == 0 || tab == 2) && perfilEstudiante != null) { onActualizarPasaporte(); onActualizarProgreso() }
+    }
     var aviso by rememberSaveable { mutableStateOf<String?>(null) }
     var historiaAbiertaId by remember { mutableStateOf<String?>(null) }
     var lecturaAbierta by remember { mutableStateOf<LecturaEducativa?>(null) }
@@ -120,6 +126,8 @@ fun InicioScreen(
     }
     var mundoAbiertoId by rememberSaveable { mutableStateOf<String?>(null) }
     var verBiblioteca by rememberSaveable { mutableStateOf(false) }
+    var verReto by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(verReto) { if (verReto && perfilEstudiante != null) onActualizarReto() }
     BackHandler(enabled = tab != 0) {
         when {
             mundoAbiertoId != null -> mundoAbiertoId = null
@@ -129,29 +137,36 @@ fun InicioScreen(
     }
     val contenido = Modifier.fillMaxWidth().widthIn(max = 620.dp).padding(horizontal = 14.dp, vertical = 16.dp)
     Scaffold(modifier = modifier, containerColor = Paper, contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = { MagicNavigation(tab) { tab = it; mundoAbiertoId = null; verBiblioteca = false } }) { padding ->
-        key(tab, mundoAbiertoId, verBiblioteca) {
+        bottomBar = { MagicNavigation(tab) { tab = it; mundoAbiertoId = null; verBiblioteca = false; verReto = false } }) { padding ->
+        key(tab, mundoAbiertoId, verBiblioteca, verReto) {
             Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState())) {
                 when {
-                    tab == 0 -> {
-                        CabeceraSaludo(perfilEstudiante?.alias ?: "lector", perfilEstudiante?.avatarCodigo, onPerfil = { tab = 3 }, onReto = { tab = 2 })
+                    tab == 0 && verReto -> {
+                        // El reto vive en Inicio: una pregunta corta; el texto del cuento se abre solo si el niño lo pide.
+                        CabeceraMagica("Reto del día", "Una pregunta rápida para ganar +15 puntos.", R.drawable.ilu_medalla, onVolver = { verReto = false })
                         Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            if (perfilEstudiante == null) TarjetaAviso("Reto del día", "Inicia sesión para jugar el reto.")
+                            else RetoPanel(reto, biblioteca.cuentos.firstOrNull { it.titulo == reto.reto?.titulo }?.portada, onActualizarReto, onResponderReto) { verReto = false }
+                        }
+                    }
+                    tab == 0 -> {
+                        // Inicio como un camino de aventura: encabezado con racha y datos, escena con nodos y el reto del día.
+                        val datos = pasaporte.pasaporte
+                        CabeceraInicio(perfilEstudiante?.alias ?: "lector", perfilEstudiante?.avatarCodigo,
+                            diasRacha = datos?.diasRacha ?: 0,
+                            cuentosLeidos = datos?.lecturasCompletadas ?: progreso.perfil?.lecturasCompletadas ?: 0,
+                            puntos = datos?.puntos ?: 0, onPerfil = { tab = 3 }, onRacha = { tab = 2 })
+                        // El reto del día va primero, justo debajo del encabezado.
+                        Column(Modifier.fillMaxWidth().widthIn(max = 620.dp).padding(horizontal = 14.dp).offset(y = (-18).dp),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             if (diagnosticoPausado) TarjetaAviso("Tu reto quedó guardado", "Puedes continuar el diagnóstico cuando estés listo.") {
                                 MagicButton("Continuar diagnóstico  ➜", onClick = onReanudarDiagnostico)
                             }
-                            TarjetaMenu("Mis mundos", "Lee los cuentos y abre los 5 mundos.", { tab = 1 }) { ArteImagen(R.drawable.ilu_libro, Modifier.fillMaxSize().padding(4.dp)) }
-                            TarjetaMenu("Mi perfil", "Todos tenemos un lugar en esta aventura.", { tab = 3 }) {
-                                Text(avatarEstudiante(perfilEstudiante?.avatarCodigo ?: "BUHO"), fontSize = 40.sp)
-                            }
-                            val perfil = progreso.perfil
-                            TarjetaMenu("Mi progreso lector",
-                                if (perfil == null) "Mira tus cinco habilidades lectoras."
-                                else "${perfil.lecturasCompletadas} cuentos terminados\n${perfil.actividadesValoradas} actividades valoradas",
-                                { tab = 3 }) { Text("📊", fontSize = 40.sp) }
-                            TarjetaRetoInicio(reto.reto?.titulo?.let(::tituloVisible), reto.reto?.estado == "COMPLETADO") { tab = 2 }
-                            TarjetaMenu("Todos los cuentos", "Elige cualquier historia de la biblioteca.", { tab = 1; verBiblioteca = true }) {
-                                ArteImagen(R.drawable.ilu_mini_arbol)
-                            }
+                            TarjetaRetoInicio(reto.reto?.titulo?.let(::tituloVisible), reto.reto?.estado == "COMPLETADO") { verReto = true }
+                        }
+                        Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp), contentAlignment = Alignment.TopCenter) {
+                            RecorridoMundos(unidadesRecorrido(aventura, mapaAventura), cargando = cargandoAventura,
+                                onCuento = onAbrirCuento, onMundo = { tab = 1; mundoAbiertoId = it }, onPremios = { tab = 2 })
                         }
                     }
                     tab == 1 && verBiblioteca -> {
@@ -159,10 +174,7 @@ fun InicioScreen(
                         Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             BibliotecaScreen(
                                 cuentos = biblioteca.cuentos, cargando = biblioteca.cargando, error = biblioteca.error,
-                                edad = edadBiblioteca, dificultad = dificultadBiblioteca,
-                                onEdad = { onFiltroBiblioteca(it, dificultadBiblioteca) },
-                                onDificultad = { onFiltroBiblioteca(edadBiblioteca, it) },
-                                onReintentar = { onFiltroBiblioteca(edadBiblioteca, dificultadBiblioteca) },
+                                onReintentar = { onFiltroBiblioteca(null, null) },
                                 onAbrir = { onAbrirCuento(it.versionId) },
                             )
                         }
@@ -176,17 +188,30 @@ fun InicioScreen(
                     tab == 1 -> {
                         CabeceraMagica("Mis mundos", "Lee los cuentos de cada mundo para abrir el siguiente.", R.drawable.ilu_libro)
                         Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            // Al terminar los cinco mundos el niño no se queda sin nada que hacer.
+                            val todosCompletados = mapaAventura?.mundos?.let { lista -> lista.isNotEmpty() && lista.all { it.estado == "COMPLETADO" } } == true
+                            if (todosCompletados) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                                .background(Brush.verticalGradient(listOf(Color(0xFFFFF1C9), Color(0xFFFFFBF0))))
+                                .border(2.dp, Color(0xFFFFD447), RoundedCornerShape(24.dp)).padding(18.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("🏆", fontSize = 52.sp)
+                                Text("¡Completaste los 5 mundos!", color = Ink, fontWeight = FontWeight.Black, fontSize = 22.sp, textAlign = TextAlign.Center)
+                                Text("Eres un gran lector. Puedes releer tus cuentos favoritos para ganar más estrellas, jugar el reto del día y esperar los cuentos nuevos que publique tu docente.",
+                                    color = Ink, fontSize = 15.sp, textAlign = TextAlign.Center, lineHeight = 21.sp)
+                                BotonPildora("📚 Releer mis cuentos") { verBiblioteca = true }
+                                BotonPildora("🎯 Jugar el reto del día") { tab = 0; verReto = true }
+                            }
                             MapaMundos(aventura, mapaAventura, cargandoAventura, errorAventura, onReintentarAventura) { mundoAbiertoId = it }
                             BotonPildora("📚 Ver todos los cuentos") { verBiblioteca = true }
                         }
                     }
                     tab == 2 -> {
-                        CabeceraMagica("Mis grandes logros", "Tus puntos y avances guardados.", R.drawable.ilu_medalla)
+                        CabeceraMagica("Mi progreso", "Tu nivel, tus rachas y tus habilidades lectoras.", R.drawable.ilu_medalla)
                         Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                            if (perfilEstudiante == null) TarjetaAviso("Tu pasaporte", "Inicia sesión para guardar tus logros.")
+                            if (perfilEstudiante == null) TarjetaAviso("Tu progreso", "Inicia sesión para guardar tu avance.")
                             else {
                                 PasaportePanel(pasaporte, onActualizarPasaporte)
-                                RetoPanel(reto, onActualizarReto, onResponderReto)
+                                PerfilLectorPanel(progreso, onActualizarProgreso, onAbrirCuento)
                                 ArteImagen(R.drawable.ilu_trofeo, Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(26.dp)))
                             }
                         }
@@ -197,7 +222,7 @@ fun InicioScreen(
                         Column(contenido, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             if (perfilEstudiante != null) {
                                 SelectorAvatar(perfilEstudiante.avatarCodigo, avatarGuardando, errorAvatar, onElegirAvatar)
-                                PerfilLectorPanel(progreso, onActualizarProgreso, onAbrirCuento)
+                                TarjetaMenu("Mi progreso", "Mira tu nivel, tus rachas y tus cinco habilidades.", { tab = 2 }) { Text("📊", fontSize = 40.sp) }
                             } else {
                                 listOf(
                                     Triple("ESTUDIANTE", "Soy estudiante", "Descubre historias y reúne tus logros."),
@@ -243,6 +268,28 @@ private val META_MUNDO = listOf(
     "Piensa y da tu opinión.",
     "Usa todo lo que aprendiste.",
 )
+
+/**
+ * Todos los mundos como unidades del recorrido, con sus cuentos leídos, el actual (el primero sin leer
+ * en el primer mundo abierto) y los pendientes; los mundos cerrados se muestran con candado.
+ */
+private fun unidadesRecorrido(aventura: AventuraEducativa, mapa: MapaAventura?): List<UnidadCamino> {
+    var actualAsignado = false
+    return aventura.mundos.sortedBy { it.orden }.map { mundo ->
+        val estado = mapa?.mundos?.firstOrNull { it.id == mundo.id }
+        val abierto = estado.abierto()
+        val paradas = mundo.misionesVisibles().flatMap { mision ->
+            val estadoMision = estado?.misiones?.firstOrNull { it.id == mision.id }
+            mision.lecturas.mapIndexed { posicion, lectura ->
+                val leido = estadoMision?.estado == "COMPLETADA" || posicion < (estadoMision?.lecturasCompletadas ?: 0)
+                val actual = abierto && !leido && !actualAsignado
+                if (actual) actualAsignado = true
+                ParadaCuento(tituloVisible(lectura.titulo), lectura.versionId, leido, actual)
+            }
+        }
+        UnidadCamino(mundo.id, mundo.orden, tituloVisible(mundo.nombre), abierto, paradas)
+    }
+}
 
 private fun MundoEducativo.misionesVisibles() = misiones.filterNot { esFixtureTecnico(it.titulo) }.sortedBy { it.orden }
 
@@ -335,72 +382,100 @@ private fun PasaportePanel(estado: EstadoPasaporte, actualizar: () -> Unit) {
         pasaporte == null -> InfoCard("Tu pasaporte te espera", "Completa una lectura para registrar tus primeros puntos.") {
             TextButton(onClick = actualizar) { Text("Actualizar") }
         }
-        else -> PasaporteResumen(pasaporte, error, estado.cargando, actualizar)
+        else -> PasaporteResumen(pasaporte, error, estado.cargando)
     }
 }
 
 @Composable
-private fun PasaporteResumen(pasaporte: PasaporteLector, error: String?, cargando: Boolean, actualizar: () -> Unit) {
+private fun PasaporteResumen(pasaporte: PasaporteLector, error: String?, cargando: Boolean) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         TarjetaNivel(pasaporte)
         CuadrosLogros(pasaporte)
         pasaporte.insignias.forEach { Text("🏅 ${it.nombre}: ${it.descripcion}", color = Ink, fontSize = 14.sp) }
         error?.let { Text(it, color = Muted, fontSize = 12.sp) }
-        BotonPildora(if (cargando) "Actualizando…" else "🛂 Actualizar pasaporte", enabled = !cargando, onClick = actualizar)
+        if (cargando) LinearProgressIndicator(Modifier.fillMaxWidth())
     }
 }
 
 @Composable
-private fun RetoPanel(estado: EstadoReto, actualizar: () -> Unit, responder: (List<String>) -> Unit) {
+private fun RetoPanel(estado: EstadoReto, portada: String?, actualizar: () -> Unit, responder: (List<String>) -> Unit, onTerminar: () -> Unit) {
     val reto = estado.reto
     val error = estado.error
     var seleccion by remember(reto?.id, reto?.itemId) { mutableStateOf(emptySet<String>()) }
+    var leerTodo by remember(reto?.id) { mutableStateOf(false) }
+    val voz = rememberLectorVoz()
     when {
-        estado.cargando && reto == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        estado.cargando && reto == null -> Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Violet) }
         error != null && reto == null -> InfoCard("No pudimos abrir el reto", error) {
             TextButton(onClick = actualizar) { Text("Volver a intentar") }
         }
         reto == null -> InfoCard("Reto del día", "Abre una actividad breve para practicar tu habilidad más débil.") {
             TextButton(onClick = actualizar) { Text("Cargar reto") }
         }
-        else -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White)
-            .border(2.dp, Color(0xFFE2D6FF), RoundedCornerShape(24.dp)).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Reto del día · ${reto.habilidad}", fontSize = 20.sp, fontWeight = FontWeight.Black, color = Ink)
-            Text(tituloVisible(reto.titulo), fontSize = 14.sp, color = Muted)
-            reto.contexto.forEach { Text(it.texto, color = Ink, fontSize = 16.sp, lineHeight = 24.sp) }
-            Text(reto.enunciado, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Ink)
-            if (reto.instrucciones.isNotBlank()) Text(reto.instrucciones, color = Muted, fontSize = 13.sp)
-            if (reto.estado == "COMPLETADO") {
-                Text("¡Reto completado! Tus puntos ya están guardados.", color = Color(0xFF07844B), fontWeight = FontWeight.Bold)
-            } else {
-                reto.opciones.forEach { opcion ->
-                    OpcionRespuesta(
-                        texto = opcion.texto,
-                        seleccionada = opcion.id in seleccion,
-                        multiple = reto.multiple,
-                        enabled = !estado.enviando && !estado.cargando,
-                        onSeleccionar = {
-                            seleccion = if (reto.multiple) {
-                                if (opcion.id in seleccion) seleccion - opcion.id else seleccion + opcion.id
-                            } else setOf(opcion.id)
-                        },
-                    )
+        else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            val completado = reto.estado == "COMPLETADO" || estado.resultado?.completado == true
+            // 1. Qué se practica hoy y cuánto vale.
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xFF7A4DFF), Color(0xFF4B22D6)))).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("🎯", fontSize = 40.sp)
+                Column(Modifier.weight(1f)) {
+                    Text("Hoy practicas: ${nombreHabilidadReto(reto.habilidad)}", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                    Text(if (completado) "¡Ya ganaste tus puntos de hoy!" else "Responde bien y gana +15 puntos", color = Color(0xFFE4DCFF), fontSize = 14.sp)
                 }
-                error?.let { Text(it, color = Muted, fontSize = 12.sp) }
-                Button(
-                    onClick = { responder(seleccion.toList()) },
-                    enabled = seleccion.isNotEmpty() && !estado.enviando,
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(if (estado.enviando) "Revisando…" else "Enviar respuesta") }
+                Text(if (completado) "✅" else "+15⭐", color = Color(0xFFFFC93C), fontWeight = FontWeight.Black, fontSize = 18.sp)
             }
+            // 2. El cuento: portada, una parte para leer y la opción de escucharla o leer todo.
+            Column(Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(Color.White)) {
+                if (!portada.isNullOrBlank()) RemoteLibraryImage(portada, "Portada: ${tituloVisible(reto.titulo)}",
+                    Modifier.fillMaxWidth().height(170.dp))
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("📖 ${tituloVisible(reto.titulo)}", color = Ink, fontWeight = FontWeight.Black, fontSize = 19.sp)
+                    val partes = if (leerTodo || reto.contexto.size <= 5) reto.contexto else reto.contexto.take(5)
+                    partes.forEach { Text(it.texto, color = Ink, fontSize = 17.sp, lineHeight = 26.sp) }
+                    if (reto.contexto.size > 5) TextButton(onClick = { leerTodo = !leerTodo }) {
+                        Text(if (leerTodo) "▲ Leer menos" else "▼ Seguir leyendo (${reto.contexto.size - 5} oraciones más)", fontWeight = FontWeight.Bold, color = Violet)
+                    }
+                    BotonEscuchar(voz, reto.contexto.joinToString(" ") { it.texto }, "🔊 Escuchar esta parte")
+                }
+            }
+            // 3. La pregunta con opciones grandes.
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFFFFF1C9), Color(0xFFFFFBF0))))
+                .border(2.dp, Color(0xFFFFD447), RoundedCornerShape(24.dp)).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("❓ ${reto.enunciado}", fontSize = 18.sp, fontWeight = FontWeight.Black, color = Ink, lineHeight = 25.sp)
+                if (reto.instrucciones.isNotBlank() && !completado) Text(reto.instrucciones, color = Muted, fontSize = 14.sp)
+                if (!completado) {
+                    reto.opciones.forEach { opcion ->
+                        OpcionRespuesta(
+                            texto = opcion.texto,
+                            seleccionada = opcion.id in seleccion,
+                            multiple = reto.multiple,
+                            enabled = !estado.enviando && !estado.cargando,
+                            onSeleccionar = {
+                                seleccion = if (reto.multiple) {
+                                    if (opcion.id in seleccion) seleccion - opcion.id else seleccion + opcion.id
+                                } else setOf(opcion.id)
+                            },
+                        )
+                    }
+                    error?.let { Text(it, color = Muted, fontSize = 13.sp) }
+                    Button(
+                        onClick = { responder(seleccion.toList()) },
+                        enabled = seleccion.isNotEmpty() && !estado.enviando,
+                        shape = RoundedCornerShape(18.dp), colors = ButtonDefaults.buttonColors(containerColor = Violet),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp),
+                    ) { Text(if (estado.enviando) "Revisando…" else "Comprobar respuesta ✨", fontWeight = FontWeight.Black, fontSize = 17.sp) }
+                }
+            }
+            // 4. Resultado: el búho celebra o anima a volver al texto.
             estado.resultado?.let { resultado ->
                 val retroalimentacion = resultado.retroalimentacion?.takeIf { it.isNotBlank() }
                 val mensaje = if (resultado.correcta) {
-                    "¡Correcto! Ganaste ${resultado.puntosOtorgados} puntos." +
-                        (retroalimentacion?.let { " $it" } ?: "")
+                    "¡Correcto! Ganaste ${resultado.puntosOtorgados} puntos." + (retroalimentacion?.let { " $it" } ?: "")
                 } else {
-                    "Todavía no. ${retroalimentacion ?: "Vuelve al texto e inténtalo otra vez."}"
+                    "¡Casi! ${retroalimentacion ?: "Vuelve a leer la parte del cuento e inténtalo otra vez."}"
                 }
                 SonidoAlMostrar(if (resultado.correcta) R.raw.sonido_correcto else R.raw.sonido_intento, resultado)
                 Box(Modifier.fillMaxWidth().entradaConRebote(resultado)) {
@@ -408,20 +483,33 @@ private fun RetoPanel(estado: EstadoReto, actualizar: () -> Unit, responder: (Li
                         .background(if (resultado.correcta) Color(0xFFDFF8E8) else Color(0xFFFFE1E8)).padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         BuhoAnimado(resultado.correcta, Modifier.size(58.dp))
-                        Text(
-                            mensaje,
-                            modifier = Modifier.weight(1f),
+                        Text(mensaje, modifier = Modifier.weight(1f),
                             color = if (resultado.correcta) Color(0xFF07844B) else Color(0xFFAA2942),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            lineHeight = 23.sp,
-                        )
+                            fontWeight = FontWeight.Bold, fontSize = 16.sp, lineHeight = 23.sp)
                     }
                     if (resultado.correcta) Confeti(resultado, Modifier.matchParentSize())
                 }
             }
+            if (completado) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFFDFF8E8)).padding(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("🏆", fontSize = 48.sp)
+                    Text("¡Reto del día completado!", color = Color(0xFF07844B), fontWeight = FontWeight.Black, fontSize = 20.sp)
+                    Text("Tus puntos ya están guardados. Mañana te espera un reto nuevo.", color = Ink, fontSize = 15.sp, textAlign = TextAlign.Center)
+                    BotonPildora("🏠 Volver al inicio", onClick = onTerminar)
+                }
+            }
         }
     }
+}
+
+private fun nombreHabilidadReto(codigo: String): String = when (codigo) {
+    "LIT" -> "encontrar información"
+    "INF" -> "deducir lo que no se dice"
+    "VOC" -> "entender palabras"
+    "CRI" -> "dar tu opinión"
+    "ARG" -> "explicar por qué"
+    else -> "comprensión lectora"
 }
 
 private fun String.etiquetaMundo(): String = when (this) {
@@ -467,7 +555,7 @@ private fun MagicNavigation(selected: Int, onSelect: (Int) -> Unit) {
     Surface(color = Paper) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 7.dp).fillMaxWidth().shadow(6.dp, RoundedCornerShape(28.dp))
             .background(Color.White, RoundedCornerShape(28.dp)).padding(7.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            listOf("Inicio", "Mundos", "Logros", "Mi perfil").forEachIndexed { index, label ->
+            listOf("Inicio", "Mundos", "Progreso", "Mi perfil").forEachIndexed { index, label ->
                 val activo = selected == index
                 Column(Modifier.weight(1f).clip(RoundedCornerShape(21.dp))
                     .background(if (activo) Brush.verticalGradient(listOf(Color(0xFF9E60FF), Color(0xFF6324F5))) else Brush.verticalGradient(listOf(colors[index], colors[index])))

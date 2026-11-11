@@ -1,5 +1,7 @@
 package com.lectoaventura.presentation.features.iam.screens
 
+import com.lectoaventura.presentation.components.BotonVerClave
+import com.lectoaventura.presentation.components.transformacionClave
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -27,11 +29,15 @@ import java.util.Locale
 @Composable
 fun AccesoEstudianteScreen(estado: EstadoEstudiante, onVolver: () -> Unit,
     onBuscar: () -> Unit, onSeleccionar: (String) -> Unit, onEntrar: (String) -> Unit,
-    accesoDirecto: Boolean = false) {
+    accesoDirecto: Boolean = false, onVincular: (() -> Unit)? = null,
+    modoAula: Boolean = false, onBuscarAula: (String) -> Unit = {}) {
     BackHandler(enabled = !accesoDirecto || estado.perfil != null) { if (!estado.cargando) onVolver() }
-    LaunchedEffect(Unit) { onBuscar() }
+    LaunchedEffect(Unit) { if (!modoAula) onBuscar() }
+    // En el colegio, el niño escribe el código de aula impreso en su tarjeta.
+    var codigoAula by remember { mutableStateOf("") }
     // El acceso infantil usa el celular vinculado por la familia; no solicita un código escolar.
     var pin by remember(estado.perfil?.id) { mutableStateOf("") }
+    var verPin by remember { mutableStateOf(false) }
     val enviarPin = {
         if (!estado.cargando && pin.length == 4) {
             val enviado = pin; pin = ""; onEntrar(enviado)
@@ -54,10 +60,22 @@ fun AccesoEstudianteScreen(estado: EstadoEstudiante, onVolver: () -> Unit,
                         .padding(horizontal = 12.dp, vertical = 8.dp))
                 }
             }
-            if (estado.perfil == null) {
+            if (modoAula && estado.aula == null && estado.perfil == null) {
+                Text("🏫 Escribe el código de tu aula. Está en la tarjeta que te dio tu docente.")
+                OutlinedTextField(value = codigoAula, onValueChange = { value ->
+                    codigoAula = value.uppercase().filter { it in "ABCDEFGHJKMNPQRSTUVWXYZ23456789" }.take(6)
+                }, label = { Text("Código de aula (6 letras y números)") }, singleLine = true, enabled = !estado.cargando,
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { if (codigoAula.length == 6) onBuscarAula(codigoAula) }))
+                Button(onClick = { onBuscarAula(codigoAula) }, enabled = !estado.cargando && codigoAula.length == 6,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) { Text("Buscar mi aula", fontWeight = FontWeight.Bold) }
+            } else if (estado.perfil == null) {
                 Text("Toca tu avatar para continuar hacia tu aventura de lectura.")
                 if (perfilesVisibles?.perfiles.isNullOrEmpty() && !estado.cargando && estado.mensaje == null) {
-                    Text("Vincula este celular desde la cuenta de tu familiar para ver tu perfil.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                    Text(if (modoAula) "Tu aula «${estado.aula?.nombre.orEmpty()}» todavía no tiene estudiantes. Pide a tu docente que te matricule."
+                        else "Tu familia aún no ha creado tu perfil en este celular. Pídele que entre con su cuenta y lo cree.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
                 }
                 if (!perfilesVisibles?.perfiles.isNullOrEmpty()) {
                     perfilesVisibles?.perfiles?.forEach { perfil ->
@@ -75,6 +93,10 @@ fun AccesoEstudianteScreen(estado: EstadoEstudiante, onVolver: () -> Unit,
                     }
                 }
                 if (!estado.cargando && !estado.mensaje.isNullOrBlank()) {
+                    // Si el celular no está vinculado, el familiar puede hacerlo desde aquí mismo.
+                    if (onVincular != null) Button(onClick = onVincular, modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
+                        Text("👪 Soy el familiar · Vincular este celular", fontWeight = FontWeight.Bold)
+                    }
                     OutlinedButton(onClick = onBuscar, modifier = Modifier.fillMaxWidth()) { Text("Volver a intentar") }
                 }
             } else {
@@ -85,7 +107,8 @@ fun AccesoEstudianteScreen(estado: EstadoEstudiante, onVolver: () -> Unit,
                     OutlinedTextField(value = pin, onValueChange = { value ->
                         if (value.length <= 4 && value.all { it in '0'..'9' }) pin = value
                     }, label = { Text("PIN de 4 números") }, singleLine = true, enabled = !estado.cargando,
-                        visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                        visualTransformation = transformacionClave(verPin), modifier = Modifier.fillMaxWidth(),
+                        trailingIcon = { BotonVerClave(verPin, !estado.cargando) { verPin = !verPin } },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { enviarPin() }))
                     Button(onClick = { enviarPin() }, enabled = !estado.cargando && pin.length == 4,

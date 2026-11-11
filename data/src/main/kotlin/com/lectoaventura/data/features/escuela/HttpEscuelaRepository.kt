@@ -72,6 +72,7 @@ class HttpEscuelaRepository(private val base:String,private val acceso:HttpAcces
     }
     private fun rubric(j:JSONObject)=j.getJSONArray("rubrica").let{a->(0 until a.length()).map{a.getJSONObject(it).let{x->RubricaDocente(x.getInt("nivel"),x.getString("nombre"),x.getString("descripcion"))}}}
     override fun crear(input:NuevaAula)=request("POST","aulas",JSONObject().put("id",input.id).put("institucionId",input.institucionId).put("consentimientoId",input.consentimientoId).put("nombre",input.nombre).put("grado",input.grado).put("anioLectivo",input.anioLectivo)).getString("codigo")
+    override fun archivar(aulaId:String){request("POST","aulas/$aulaId/archivo")}
     override fun matricular(aulaId:String,input:NuevoEstudianteAula){request("POST","aulas/$aulaId/estudiantes",JSONObject().put("id",input.id).put("alias",input.alias).put("anioNacimiento",input.anioNacimiento).put("mesNacimiento",input.mesNacimiento).put("avatarCodigo",input.avatarCodigo).put("pin",input.pin))}
     override fun importarCsv(aulaId:String,contenido:String):ResultadoImportacionCsv {
         require(contenido.isNotBlank() && contenido.length <= 100000)
@@ -103,5 +104,6 @@ class HttpEscuelaRepository(private val base:String,private val acceso:HttpAcces
         val j=request("GET","aulas/$aulaId/respuestas-abiertas");val answers=j.array("respuestas").let{a->(0 until a.length()).map{a.getJSONObject(it).let{x->val content=x.getJSONObject("contenido");val values=linkedMapOf<String,String>();listOf("texto","justificacion").forEach{k->if(!content.isNull(k))values[k]=content.getString(k)};RespuestaDocente(x.getString("id"),x.getString("estudianteId"),x.getString("alias"),x.getString("titulo"),x.getString("enunciado"),values,x.getInt("pistasUsadas"),x.getString("habilidad"),x.getString("versionId"))}}}
         return answers to rubric(j)
     }
+    override fun borradorRetroalimentacion(respuestaId:String):String=request("GET","respuestas/$respuestaId/borrador-retroalimentacion").getString("borrador").take(500)
     override fun valorar(respuestaId:String,nivel:Int,retroalimentacion:String){request("POST","respuestas/$respuestaId/valoracion",JSONObject().put("nivel",nivel).put("retroalimentacion",retroalimentacion))}
 }

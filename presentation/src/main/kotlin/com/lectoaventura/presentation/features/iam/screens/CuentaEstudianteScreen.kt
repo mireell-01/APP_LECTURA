@@ -41,7 +41,7 @@ private val Paper = Color(0xFFF0EEFF)
 private val Gold = Color(0xFFFFD447)
 
 @Composable
-fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String, Int?) -> Unit, onLimpiar: () -> Unit, onRecuperar: (String) -> Unit = {}, onConfigurarAdulto: () -> Unit = {}, onAccesoDocente: () -> Unit = {}) {
+fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String, Int?) -> Unit, onLimpiar: () -> Unit, onRecuperar: (String) -> Unit = {}, onConfigurarAdulto: () -> Unit = {}, onAccesoDocente: () -> Unit = {}, onLeerEnCasa: () -> Unit = {}, onEntrarAula: () -> Unit = {}) {
     var registro by rememberSaveable { mutableStateOf(false) }
     var recuperar by rememberSaveable { mutableStateOf(false) }
     var usuario by remember { mutableStateOf("") }
@@ -144,6 +144,14 @@ fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String,
                 if (!recuperar) OutlinedButton(onClick = ::cambiarFormulario, enabled = !estado.cargando, shape = RoundedCornerShape(18.dp),
                     border = BorderStroke(2.dp, Violet), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
                     Text(if (registro) "Ya tengo cuenta · Entrar" else "✨ Soy nuevo · Crear mi cuenta", color = Violet, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+                if (!registro && !recuperar) OutlinedButton(onClick = onLeerEnCasa, enabled = !estado.cargando, shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(2.dp, Violet), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text("🏠 Leer en casa con mi PIN", color = Violet, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+                if (!registro && !recuperar) OutlinedButton(onClick = onEntrarAula, enabled = !estado.cargando, shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(2.dp, Violet), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
+                    Text("🏫 Entrar con el código de mi aula", color = Violet, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                 }
                 if (!registro && !recuperar) TextButton(onClick = { recuperar = true; password = ""; mostrarPassword = false; error = null; onLimpiar() },
                     enabled = !estado.cargando, modifier = Modifier.fillMaxWidth()) {

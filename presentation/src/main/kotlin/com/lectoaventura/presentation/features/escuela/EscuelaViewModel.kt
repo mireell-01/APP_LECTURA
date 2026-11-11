@@ -57,6 +57,13 @@ class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() 
         )
     }
 
+    fun archivarAula(aulaId: String) {
+        operar { current ->
+            repository.archivar(aulaId)
+            current.copy(aulas = repository.listar(), estudiantes = emptyList(), mensaje = "Aula archivada.", error = null)
+        }
+    }
+
     fun crearAula(institucion: InstitucionDocente?, consentimiento: ConsentimientoInstitucional?, nombre: String, grado: Int, anio: Int) {
         if (institucion == null || consentimiento == null) { estado = estado.copy(error = "Tu cuenta aún no tiene institución y autorización vigentes vinculadas."); return }
         val id = UUID.randomUUID().toString()
@@ -67,21 +74,30 @@ class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() 
         }
     }
 
-    fun matricular(aulaId: String, alias: String, nacimiento: Int, mes: Int, pin: String) {
-        if (alias.isBlank() || pin.length != 4) { estado = estado.copy(error = "Completa el alias y un PIN de cuatro dígitos."); return }
+    fun matricular(aulaId: String, alias: String, nacimiento: Int, mes: Int, pin: String, avatar: String) {
+        val anioActual = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+        val aviso = when {
+            alias.trim().length < 2 -> "Escribe un alias de al menos 2 letras."
+            nacimiento !in (anioActual - 13)..(anioActual - 5) || mes !in 1..12 -> "Revisa el año y el mes: la edad debe estar entre 5 y 13 años."
+            pin.length != 4 -> "El PIN debe tener 4 números."
+            pin.toSet().size == 1 || "01234567890123456789".contains(pin) || "98765432109876543210".contains(pin) || pin == nacimiento.toString() ->
+                "Ese PIN es fácil de adivinar. Evita números repetidos (1111), seguidos (1234) y el año de nacimiento."
+            else -> null
+        }
+        if (aviso != null) { estado = estado.copy(error = aviso, mensaje = null); return }
         operar { current ->
             val aula = current.aulas.firstOrNull { it.id == aulaId }
                 ?: error("Actualiza las aulas antes de matricular estudiantes.")
             repository.matricular(
                 aulaId,
-                NuevoEstudianteAula(UUID.randomUUID().toString(), alias.trim(), nacimiento, mes, "BUHO", pin),
+                NuevoEstudianteAula(UUID.randomUUID().toString(), alias.trim(), nacimiento, mes, avatar, pin),
             )
             val refreshedClassrooms = runCatching { repository.listar() }.getOrNull()
             val refreshedStudents = runCatching { repository.detalle(aulaId).first }.getOrNull()
             current.copy(
                 aulas = refreshedClassrooms ?: current.aulas,
                 estudiantes = refreshedStudents ?: current.estudiantes,
-                tarjetasAcceso = current.tarjetasAcceso + TarjetaAccesoDocente(alias.trim(), "BUHO", aula.codigo, aula.nombre, pin),
+                tarjetasAcceso = current.tarjetasAcceso + TarjetaAccesoDocente(alias.trim(), avatar, aula.codigo, aula.nombre, pin),
                 mensaje = if (refreshedStudents != null)
                     "Estudiante matriculado. Su tarjeta de acceso está lista para imprimir."
                 else
@@ -157,6 +173,14 @@ class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() 
                 mensaje = "Misión asignada por siete días.",
                 error = null,
             )
+        }
+    }
+
+    /** RF-075: pide un borrador de comentario; solo rellena el campo, la docente decide qué guardar. */
+    fun sugerirComentario(respuestaId: String, onTexto: (String) -> Unit) {
+        executor.execute {
+            val r = runCatching { repository.borradorRetroalimentacion(respuestaId) }
+            main.post { if (!destroyed) r.onSuccess { if (it.isNotBlank()) onTexto(it) }.onFailure { estado = estado.copy(error = mensaje(it)) } }
         }
     }
 
