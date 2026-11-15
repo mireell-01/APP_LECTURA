@@ -95,6 +95,7 @@ class HttpLecturaRepository(private val baseUrl: String, private val acceso: Htt
         return SesionLectura(j.getString("id"),j.getString("versionId"),j.getString("titulo"),j.getString("rangoEdad"),j.getString("estado"),j.textoOpcional("prediccion"),j.textoOpcional("reflexion"),
             (0 until sentences.length()).map { val s=sentences.getJSONObject(it); OracionLectura(s.getString("id"),s.getInt("orden"),s.getInt("parrafo"),s.getString("texto")) },
             (0 until images.length()).map { val i=images.getJSONObject(it); ImagenCuento(imagenUrl(i.getString("url")),i.getString("textoAlternativo"),i.getString("uso")) },activity,
-            progress.getInt("respondidas"),progress.getInt("total"),j.getJSONObject("resumen").getInt("pendientesRevision"),j.optJSONObject("ultimoResultado")?.let(::resultado))
+            progress.getInt("respondidas"),progress.getInt("total"),j.getJSONObject("resumen").getInt("pendientesRevision"),j.optJSONObject("ultimoResultado")?.let(::resultado),
+            j.optJSONObject("valor")?.let { ValorCuento(it.getString("nombre"),it.getString("emoji"),it.textoOpcional("moraleja"),it.textoOpcional("pregunta")) })
     }
 }

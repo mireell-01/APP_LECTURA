@@ -276,6 +276,9 @@ class MainActivity : ComponentActivity() {
                     onArchivarAula = escuelaViewModel::archivarAula,
                     onDecidirSolicitud = escuelaViewModel::decidirSolicitud,
                     onImportarCsvAula = escuelaViewModel::importarCsv,
+                    onTarjetasAula = escuelaViewModel::emitirTarjetas,
+                    onMensajeEstudiante = escuelaViewModel::enviarMensaje,
+                    onMensajeLeido = pasaporteViewModel::mensajeLeido,
                     onValorarRespuesta = escuelaViewModel::valorar,
                     onSugerirComentario = escuelaViewModel::sugerirComentario,
                     diagnostico = diagnosticoViewModel.estado,
@@ -297,7 +300,7 @@ class MainActivity : ComponentActivity() {
                     }) else null,
                     panelAsistenteAula = { aulaId ->
                         LaunchedEffect(aulaId) { activacionAsistenteViewModel.cargarAula(aulaId) }
-                        ActivacionAsistentePanel(activacionAsistenteViewModel.estado, "Asistente de lectura del aula",
+                        ActivacionAsistentePanel(activacionAsistenteViewModel.estado, "",
                             activacionAsistenteViewModel::cambiar, activacionAsistenteViewModel::cambiarTodos) {
                             activacionAsistenteViewModel.cargarAula(aulaId)
                         }

@@ -3,10 +3,12 @@ package com.lectoaventura.domain.features.escuela
 data class AulaDocente(val id:String,val nombre:String,val grado:Int,val anioLectivo:Int,val codigo:String,val estado:String,val institucion:String,val estudiantes:Int)
 data class InstitucionDocente(val id:String,val nombre:String)
 data class ConsentimientoInstitucional(val id:String,val institucionId:String,val versionPolitica:String)
-data class EstudianteAula(val id:String,val alias:String,val avatarCodigo:String,val estado:String,val habilidades:List<com.lectoaventura.domain.features.progreso.HabilidadLector>,val pendientesRevision:Int)
+data class EstudianteAula(val id:String,val alias:String,val avatarCodigo:String,val estado:String,val habilidades:List<com.lectoaventura.domain.features.progreso.HabilidadLector>,val pendientesRevision:Int,val ultimaLectura:String? = null)
 data class RespuestaDocente(val id:String,val estudianteId:String,val alias:String,val titulo:String,val enunciado:String,val contenido:Map<String,String>,val pistasUsadas:Int,val habilidad:String,val versionId:String)
 data class RubricaDocente(val nivel:Int,val nombre:String,val descripcion:String)
-data class AsignacionDocente(val id:String,val titulo:String,val fechaLimite:String,val estado:String,val destinatarios:Int,val completadas:Int)
+/** Un niño de una tarea y si ya la terminó. */
+data class AlumnoTarea(val alias:String,val avatarCodigo:String,val completada:Boolean)
+data class AsignacionDocente(val id:String,val titulo:String,val fechaLimite:String,val estado:String,val destinatarios:Int,val completadas:Int,val alumnos:List<AlumnoTarea> = emptyList())
 data class MisionAsignableDocente(val id:String,val titulo:String,val mundo:String)
 data class TarjetaAccesoDocente(val alias:String,val avatarCodigo:String,val codigoAula:String,val aula:String,val pin:String)
 data class CredencialImportadaDocente(val fila:Int,val id:String,val alias:String,val avatarCodigo:String,val pin:String)
@@ -42,4 +44,8 @@ interface EscuelaRepository {
     fun solicitudes(aulaId:String):List<SolicitudAula> = emptyList()
     /** Acepta (matricula con la misma cuenta) o rechaza una solicitud. */
     fun decidirSolicitud(solicitudId:String,aceptar:Boolean) {}
+    /** Tarjetas con PIN nuevo para los estudiantes elegidos; devuelve las tarjetas y cuántos se omitieron. */
+    /** Mensaje corto de ánimo para un niño del aula. */
+    fun enviarMensaje(aulaId:String,estudianteId:String,texto:String) {}
+    fun tarjetasAcceso(aulaId:String,estudianteIds:List<String>):Pair<List<CredencialImportadaDocente>,Int> = emptyList<CredencialImportadaDocente>() to 0
 }

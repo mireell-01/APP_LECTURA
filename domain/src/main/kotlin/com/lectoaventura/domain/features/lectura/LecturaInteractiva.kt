@@ -14,12 +14,15 @@ data class ParrafoApoyo(val parrafo: Int, val texto: String)
 data class ResultadoLectura(val correcta: Boolean?, val cerrada: Boolean, val intentos: Int,
     val pistasUsadas: Int, val retroalimentacion: String, val explicacionModelada: Boolean,
     val referenciaTexto: String? = null, val parrafosApoyo: List<ParrafoApoyo> = emptyList())
+/** Valor que enseña el cuento; la moraleja y la pregunta llegan al terminar de leer. */
+data class ValorCuento(val nombre: String, val emoji: String, val moraleja: String?, val pregunta: String?)
 data class SesionLectura(
     val id: String, val versionId: String, val titulo: String, val rangoEdad: String, val estado: String,
     val prediccion: String?, val reflexion: String?, val oraciones: List<OracionLectura>,
     val imagenes: List<ImagenCuento>, val actividad: ActividadLectura?,
     val respondidas: Int, val total: Int, val pendientesRevision: Int,
     val ultimoResultado: ResultadoLectura?,
+    val valor: ValorCuento? = null,
 )
 data class RespuestaLectura(val opcionIds: List<String> = emptyList(), val oracionIds: List<String> = emptyList(),
     val texto: String = "", val justificacion: String = "", val justificacionOpcionId: String? = null)

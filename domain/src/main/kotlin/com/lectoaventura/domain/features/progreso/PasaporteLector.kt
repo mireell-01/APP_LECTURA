@@ -18,6 +18,11 @@ data class PuestoLiga(val posicion: Int, val alias: String, val avatarCodigo: St
 data class LigaAula(val enAula: Boolean, val aula: String?, val participantes: List<PuestoLiga>)
 /** Aula del niño: EN_AULA, PENDIENTE (esperando a la docente), RECHAZADA o SIN_AULA. */
 data class MiAula(val estado: String, val aula: String?)
+/** Tarea que la docente asignó al niño: un cuento (versionId) o una misión. */
+data class TareaAlumno(val id: String, val titulo: String, val versionId: String?, val misionId: String?, val fechaLimite: String, val completada: Boolean)
+/** Mensaje de ánimo de la docente que el niño aún no leyó. */
+data class MensajeDocente(val id: String, val texto: String, val creadoEn: String)
+data class TareasDelAula(val tareas: List<TareaAlumno>, val mensaje: MensajeDocente?)
 data class EstadoPasaporte(
     val pasaporte: PasaporteLector? = null,
     val liga: LigaAula? = null,
@@ -27,6 +32,8 @@ data class EstadoPasaporte(
     val cargando: Boolean = false,
     val error: String? = null,
     val estudianteId: String? = null,
+    val tareas: List<TareaAlumno> = emptyList(),
+    val mensajeDocente: MensajeDocente? = null,
 )
 interface PasaporteRepository {
     fun obtener(): PasaporteLector
@@ -36,5 +43,9 @@ interface PasaporteRepository {
     fun miAula(): MiAula? = null
     /** Pide unirse al aula con el código de la docente; ella acepta o rechaza. */
     fun unirmeAula(codigo: String): MiAula = throw FalloPasaporte("No se pudo enviar la solicitud.")
+    /** Tareas de la docente y su último mensaje; null si no se pudo consultar. */
+    fun tareasDelAula(): TareasDelAula? = null
+    /** Marca como leído el mensaje de la docente. */
+    fun marcarMensajeLeido(id: String) {}
 }
 class FalloPasaporte(val detalle: String) : RuntimeException(detalle)

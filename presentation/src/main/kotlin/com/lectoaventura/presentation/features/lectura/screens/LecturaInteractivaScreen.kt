@@ -3,6 +3,8 @@ package com.lectoaventura.presentation.features.lectura.screens
 import com.lectoaventura.presentation.components.tituloVisible
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -79,6 +81,7 @@ fun LecturaInteractivaScreen(estado: EstadoLectura, onVolver: ()->Unit, onReinte
                             Image(painterResource(R.drawable.ilu_trofeo),contentDescription="Trofeo de lectura",
                                 modifier=Modifier.fillMaxWidth().aspectRatio(2f).clip(RoundedCornerShape(22.dp)))
                             Text("¡Terminaste tu aventura!",fontSize=27.sp,fontWeight=FontWeight.Black,color=Violet)
+                            s.valor?.let { MensajeCuento(it) }
                             Text("🌱 Al principio pensabas: ${s.prediccion}",color=Ink,fontSize=17.sp,lineHeight=24.sp)
                             Text("🌟 Ahora piensas: ${s.reflexion}",color=Ink,fontSize=17.sp,lineHeight=24.sp)
                             if(s.pendientesRevision>0) Text("Tus ideas y opiniones quedaron guardadas para revisión. No tienen una única respuesta correcta.",color=Ink)
@@ -91,7 +94,7 @@ fun LecturaInteractivaScreen(estado: EstadoLectura, onVolver: ()->Unit, onReinte
                 }
                 s.prediccion==null -> {
                     Text("Antes de leer",fontWeight=FontWeight.Bold,fontSize=22.sp,color=Violet)
-                    portada?.let { PortadaConTitulo(it.url,it.textoAlternativo,tituloVisible(s.titulo)) }
+                    portada?.let { PortadaConTitulo(it.url,it.textoAlternativo,tituloVisible(s.titulo),s.valor) }
                     Text("Mira el título y la portada. ¿Qué crees que sucederá?",fontSize=19.sp,color=Ink)
                     TextoLibre("Mi predicción",enabled,"prediccion-${s.id}","Guardar y empezar a leer",onPrediccion)
                 }
@@ -132,7 +135,7 @@ private fun LecturaEnCurso(s: SesionLectura, enabled: Boolean, leyendo: Boolean,
     if(leyendo) {
         val paragraphs=s.oraciones.groupBy { it.parrafo }.values.toList()
         val illustrations=s.imagenes.filter { it.uso=="ILUSTRACION" }
-        s.imagenes.firstOrNull { it.uso=="PORTADA" }?.let { PortadaConTitulo(it.url,it.textoAlternativo,tituloVisible(s.titulo)) }
+        s.imagenes.firstOrNull { it.uso=="PORTADA" }?.let { PortadaConTitulo(it.url,it.textoAlternativo,tituloVisible(s.titulo),s.valor) }
         BotonEscuchar(voz,s.oraciones.joinToString(" "){it.texto},"🔊 Escuchar el cuento")
         paragraphs.forEachIndexed { index, sentences ->
             val highlighted=s.ultimoResultado?.takeIf { !it.cerrada }?.parrafosApoyo?.any { it.parrafo==sentences.first().parrafo }==true
@@ -221,10 +224,35 @@ private fun Actividad(item: ActividadLectura,s: SesionLectura,enabled:Boolean,on
 
 /** Portada del cuento con su título justo debajo, en una misma tarjeta. */
 @Composable
-private fun PortadaConTitulo(url: String, alternativo: String, titulo: String) {
+private fun PortadaConTitulo(url: String, alternativo: String, titulo: String, valor: ValorCuento? = null) {
     Column(Modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(Color.White)) {
         RemoteLibraryImage(url, alternativo, Modifier.fillMaxWidth().aspectRatio(1.45f))
-        Text(titulo, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black, color = Ink,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp))
+        Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(titulo, fontSize = 25.sp, lineHeight = 30.sp, fontWeight = FontWeight.Black, color = Ink)
+            // El valor que enseña el cuento, visible desde la portada.
+            valor?.let { Text("💛 Hoy aprendemos: ${it.emoji} ${it.nombre}", color = Color(0xFFB8304F), fontSize = 15.sp, fontWeight = FontWeight.Black,
+                modifier = Modifier.clip(RoundedCornerShape(50)).background(Color(0xFFFFE6EC)).padding(horizontal = 12.dp, vertical = 6.dp)) }
+        }
+    }
+}
+
+/** «El mensaje del cuento»: el valor, la moraleja y una pregunta para la vida del niño. */
+@Composable
+private fun MensajeCuento(valor: ValorCuento) {
+    Column(Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp))
+        .background(Brush.verticalGradient(listOf(Color(0xFFFFF3F6), Color.White))).border(2.dp, Color(0xFFFFC2D1), RoundedCornerShape(24.dp))
+        .padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("🌟 El mensaje del cuento", color = Color(0xFFB8304F), fontSize = 19.sp, fontWeight = FontWeight.Black)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(valor.emoji, fontSize = 40.sp)
+            Text(valor.nombre, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Black)
+        }
+        valor.moraleja?.let { Text("«$it»", color = Ink, fontSize = 18.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold) }
+        valor.pregunta?.let {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFFF1EAFF)).padding(12.dp)) {
+                Text("💭 Para pensar", color = Violet, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                Text(it, color = Ink, fontSize = 17.sp, lineHeight = 24.sp)
+            }
+        }
     }
 }

@@ -89,7 +89,9 @@ class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() 
         }
     }
 
-    fun matricular(aulaId: String, alias: String, nacimiento: Int, mes: Int, pin: String, avatar: String) {
+    fun matricular(aulaId: String, alias: String, nacimiento: Int, mes: Int, pinElegido: String, avatar: String) {
+        // Como en la versión web: la docente no inventa el PIN; se crea uno seguro y sale en la tarjeta.
+        val pin = pinElegido.ifBlank { pinSeguro(nacimiento) }
         val anioActual = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
         val aviso = when {
             alias.trim().length < 2 -> "Escribe un alias de al menos 2 letras."
@@ -122,6 +124,33 @@ class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() 
         }
     }
 
+    /** Tarjetas con PIN nuevo para los estudiantes elegidos (las anteriores dejan de servir). */
+    fun emitirTarjetas(aulaId: String, estudianteIds: List<String>) {
+        if (estudianteIds.isEmpty()) { estado = estado.copy(error = "Elige al menos un estudiante.", mensaje = null); return }
+        operar { current ->
+            val aula = current.aulas.firstOrNull { it.id == aulaId } ?: error("Actualiza las aulas antes de crear tarjetas.")
+            val (tarjetas, omitidos) = repository.tarjetasAcceso(aulaId, estudianteIds)
+            val nuevas = tarjetas.map { TarjetaAccesoDocente(it.alias, it.avatarCodigo, aula.codigo, aula.nombre, it.pin) }
+            current.copy(
+                tarjetasAcceso = current.tarjetasAcceso.filterNot { t -> nuevas.any { it.alias == t.alias && it.codigoAula == t.codigoAula } } + nuevas,
+                mensaje = "${nuevas.size} tarjeta${if (nuevas.size == 1) "" else "s"} con PIN nuevo lista${if (nuevas.size == 1) "" else "s"} para exportar." +
+                    if (omitidos > 0) " $omitidos tiene${if (omitidos == 1) "" else "n"} su propia cuenta y entra${if (omitidos == 1) "" else "n"} con su usuario." else "",
+                error = null,
+            )
+        }
+    }
+
+    /** Mensaje de ánimo para un niño del aula («¡Muy bien, Luna! ⭐»). */
+    fun enviarMensaje(aulaId: String, estudianteId: String, texto: String) {
+        val limpio = texto.trim()
+        if (limpio.length !in 2..140) { estado = estado.copy(error = "Escribe un mensaje de 2 a 140 letras.", mensaje = null); return }
+        operar { current ->
+            repository.enviarMensaje(aulaId, estudianteId, limpio)
+            val alias = current.estudiantes.firstOrNull { it.id == estudianteId }?.alias ?: "tu estudiante"
+            current.copy(mensaje = "💌 Mensaje enviado a $alias. Lo verá en su Inicio.", error = null)
+        }
+    }
+
     fun limpiarTarjetasAcceso() {
         estado = estado.copy(tarjetasAcceso = emptyList())
     }
@@ -147,12 +176,12 @@ class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() 
         )
     }
 
-    fun asignar(aulaId: String, versionId: String, titulo: String, estudiantes: List<String>) {
+    fun asignar(aulaId: String, versionId: String, titulo: String, estudiantes: List<String>, dias: Int = 7) {
         if (estudiantes.isEmpty()) {
             estado = estado.copy(error = "Selecciona al menos un estudiante.")
             return
         }
-        val limite = Instant.now().plus(7, ChronoUnit.DAYS).toString()
+        val limite = Instant.now().plus(dias.coerceIn(1, 30).toLong(), ChronoUnit.DAYS).toString()
         operar { current ->
             repository.asignar(
                 aulaId,
@@ -163,18 +192,18 @@ class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() 
             current.copy(
                 aulas = aulas,
                 asignaciones = detail.third,
-                mensaje = "Lectura asignada por siete días.",
+                mensaje = "¡Tarea asignada! Aparece en «Tareas activas» con su avance.",
                 error = null,
             )
         }
     }
 
-    fun asignarMision(aulaId: String, misionId: String, titulo: String, estudiantes: List<String>) {
+    fun asignarMision(aulaId: String, misionId: String, titulo: String, estudiantes: List<String>, dias: Int = 7) {
         if (estudiantes.isEmpty()) {
             estado = estado.copy(error = "Selecciona al menos un estudiante.")
             return
         }
-        val limite = Instant.now().plus(7, ChronoUnit.DAYS).toString()
+        val limite = Instant.now().plus(dias.coerceIn(1, 30).toLong(), ChronoUnit.DAYS).toString()
         operar { current ->
             repository.asignar(
                 aulaId,
@@ -185,7 +214,7 @@ class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() 
             current.copy(
                 aulas = aulas,
                 asignaciones = detail.third,
-                mensaje = "Misión asignada por siete días.",
+                mensaje = "¡Misión asignada! Aparece en «Tareas activas» con su avance.",
                 error = null,
             )
         }
@@ -243,5 +272,13 @@ class EscuelaViewModel(private val repository: EscuelaRepository) : ViewModel() 
         generation++
         main.removeCallbacksAndMessages(null)
         executor.shutdownNow()
+    }
+}
+
+/** PIN de 4 números difícil de adivinar: sin repetidos (1111), sin seguidos (1234) y distinto del año de nacimiento. */
+internal fun pinSeguro(anioNacimiento: Int, azar: java.security.SecureRandom = java.security.SecureRandom()): String {
+    while (true) {
+        val pin = azar.nextInt(10000).toString().padStart(4, '0')
+        if (pin.toSet().size > 1 && !"01234567890123456789".contains(pin) && !"98765432109876543210".contains(pin) && pin != anioNacimiento.toString()) return pin
     }
 }

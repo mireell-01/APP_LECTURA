@@ -42,6 +42,8 @@ class HttpBibliotecaRepository(private val baseUrl: String) {
         rangoEdad = json.getString("rangoEdad"), dificultad = json.getInt("dificultad"),
         tematica = json.getString("tematica"), tipoTexto = json.getString("tipoTexto"),
         portada = json.optString("portada").takeIf { it.isNotBlank() && it != "null" }?.let(::resolve),
+        valor = json.optString("valor").takeIf { !json.isNull("valor") && it.isNotBlank() }?.take(60),
+        valorEmoji = json.optString("valorEmoji").takeIf { !json.isNull("valorEmoji") && it.isNotBlank() }?.take(16),
     )
 
     private fun resolve(uri: String): String = if (uri.startsWith("http://") || uri.startsWith("https://")) uri else baseUrl.trimEnd('/') + "/" + uri.trimStart('/')

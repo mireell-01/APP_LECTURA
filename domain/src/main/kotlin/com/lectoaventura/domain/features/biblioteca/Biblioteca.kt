@@ -12,6 +12,9 @@ data class CuentoBiblioteca(
     val portada: String?,
     val parrafos: List<String> = emptyList(),
     val imagenes: List<ImagenCuento> = emptyList(),
+    /** Valor que enseña el cuento (Amistad, Honestidad…) y su emoji; null si aún no tiene. */
+    val valor: String? = null,
+    val valorEmoji: String? = null,
 )
 
 data class ImagenCuento(val url: String, val textoAlternativo: String, val uso: String)

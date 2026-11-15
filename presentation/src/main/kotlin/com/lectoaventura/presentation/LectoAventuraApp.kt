@@ -98,8 +98,8 @@ fun LectoAventuraApp(
     onResponderReto: (List<String>) -> Unit = {},
     escuela: EstadoEscuela = EstadoEscuela(),
     onCargarEscuela: () -> Unit = {},
-    onAsignarAula: (String, String, String, List<String>) -> Unit = { _, _, _, _ -> },
-    onAsignarMisionAula: (String, String, String, List<String>) -> Unit = { _, _, _, _ -> },
+    onAsignarAula: (String, String, String, List<String>, Int) -> Unit = { _, _, _, _, _ -> },
+    onAsignarMisionAula: (String, String, String, List<String>, Int) -> Unit = { _, _, _, _, _ -> },
     onDetalleAula: (String) -> Unit = {},
     onHistorialEstudiante: (String, String) -> Unit = { _, _ -> },
     onLimpiarTarjetasDocente: () -> Unit = {},
@@ -108,6 +108,9 @@ fun LectoAventuraApp(
     onArchivarAula: (String) -> Unit = {},
     onDecidirSolicitud: (String, String, Boolean) -> Unit = { _, _, _ -> },
     onImportarCsvAula: (String, String) -> Unit = { _, _ -> },
+    onTarjetasAula: (String, List<String>) -> Unit = { _, _ -> },
+    onMensajeEstudiante: (String, String, String) -> Unit = { _, _, _ -> },
+    onMensajeLeido: (String) -> Unit = {},
     onValorarRespuesta: (String, Int, String, String) -> Unit = { _, _, _, _ -> },
     diagnostico: EstadoDiagnostico = EstadoDiagnostico(),
     onSeleccionarDiagnostico: (String, Boolean) -> Unit = { _, _ -> },
@@ -171,7 +174,7 @@ fun LectoAventuraApp(
                     cargandoDetalleCuento = cargandoDetalleCuento, errorDetalleCuento = errorDetalleCuento,
                     onAbrirCuento = onAbrirCuento, onCerrarCuento = onCerrarCuento, onReintentarDetalle = onReintentarDetalle,
                     progreso = progreso.takeIf { it.estudianteId == sesionEstudiante.perfil.id } ?: EstadoProgreso(), onActualizarProgreso = onActualizarProgreso,
-                    pasaporte = pasaporte.takeIf { it.estudianteId == sesionEstudiante.perfil.id } ?: EstadoPasaporte(), onActualizarPasaporte = onActualizarPasaporte, onUnirmeAula = onUnirmeAula,
+                    pasaporte = pasaporte.takeIf { it.estudianteId == sesionEstudiante.perfil.id } ?: EstadoPasaporte(), onActualizarPasaporte = onActualizarPasaporte, onUnirmeAula = onUnirmeAula, onMensajeLeido = onMensajeLeido,
                     reto = reto.takeIf { it.estudianteId == sesionEstudiante.perfil.id } ?: EstadoReto(),
                     onActualizarReto = onActualizarReto, onResponderReto = onResponderReto,
                     diagnosticoPausado = diagnostico.resumen?.estado == "PAUSADO",
@@ -221,7 +224,7 @@ fun LectoAventuraApp(
                     onGestionIam(SolicitudIam.Consentir("INSTITUCIONAL", "menores-v1",
                         "Autorización institucional confirmada por la docente en LectoAventura", institucionId, true))
                 },
-                mensajeAutorizacion = gestionIam.mensaje, onArchivarAula = onArchivarAula, onDecidirSolicitud = onDecidirSolicitud) {
+                mensajeAutorizacion = gestionIam.mensaje, onArchivarAula = onArchivarAula, onDecidirSolicitud = onDecidirSolicitud, onTarjetas = onTarjetasAula, onEnviarMensaje = onMensajeEstudiante) {
                 acceso = null; onSalir(); onLimpiarEstudiante()
             }
             estadoAcceso.sesion != null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
