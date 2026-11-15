@@ -1,5 +1,6 @@
 package com.lectoaventura.presentation.features.inicio.screens
 
+import com.lectoaventura.presentation.components.BotonJuego
 import com.lectoaventura.presentation.components.tituloVisible
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -81,25 +82,27 @@ fun BibliotecaScreen(
             visibles.isEmpty() -> TextButton(onClick = { edad = null; dificultad = null }) { Text("No hay cuentos con esa combinación. Ver todos") }
             else -> visibles.forEach { cuento ->
                 val (tipoEmoji, tipoNombre) = tipoDeTexto(cuento.tipoTexto)
-                Card(onClick = { onAbrir(cuento) }, shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)) {
-                    Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RemoteLibraryImage(cuento.portada, "Portada: ${tituloVisible(cuento.titulo)}", Modifier.width(112.dp).height(144.dp).clip(RoundedCornerShape(18.dp)),
-                            emojiRespaldo = tipoEmoji, escala = ContentScale.Crop)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("$tipoEmoji $tipoNombre", color = LibraryViolet, fontSize = 12.sp, fontWeight = FontWeight.Black,
-                                modifier = Modifier.clip(CircleShape).background(Color(0xFFF1EAFF)).padding(horizontal = 10.dp, vertical = 3.dp))
-                            Text(tituloVisible(cuento.titulo), color = LibraryInk, fontSize = 18.sp, lineHeight = 22.sp, fontWeight = FontWeight.Black,
-                                maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            // El valor que enseña: lo que importa para el niño, en vez de términos técnicos.
-                            cuento.valor?.let { Text("💛 ${cuento.valorEmoji.orEmpty()} $it", color = Color(0xFFB8304F), fontSize = 13.sp, fontWeight = FontWeight.Black,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            Text("Reto " + "★".repeat(cuento.dificultad.coerceIn(1, 5)) + "☆".repeat(5 - cuento.dificultad.coerceIn(1, 5)),
-                                color = Color(0xFFE0A100), fontSize = 14.sp, fontWeight = FontWeight.Black)
-                            Button(onClick = { onAbrir(cuento) }, shape = CircleShape,
-                                colors = ButtonDefaults.buttonColors(containerColor = LibraryViolet),
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp)) {
-                                Text("📖 ¡A leer!", fontWeight = FontWeight.Black, fontSize = 16.sp)
+                // Tarjeta grande: la ilustración completa arriba (se ve a los personajes) y los datos abajo.
+                Card(onClick = { onAbrir(cuento) }, shape = RoundedCornerShape(26.dp), colors = CardDefaults.cardColors(containerColor = Color.White),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)) {
+                    Column {
+                        Box {
+                            RemoteLibraryImage(cuento.portada, "Portada: ${tituloVisible(cuento.titulo)}", Modifier.fillMaxWidth().aspectRatio(1.5f),
+                                emojiRespaldo = tipoEmoji, escala = ContentScale.Crop)
+                            Text("$tipoEmoji $tipoNombre", color = LibraryViolet, fontSize = 13.sp, fontWeight = FontWeight.Black,
+                                modifier = Modifier.padding(10.dp).clip(CircleShape).background(Color.White.copy(alpha = .92f)).padding(horizontal = 12.dp, vertical = 5.dp))
+                        }
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(tituloVisible(cuento.titulo), color = LibraryInk, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Black,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    cuento.valor?.let { Text("💛 ${cuento.valorEmoji.orEmpty()} $it", color = Color(0xFFB8304F), fontSize = 14.sp, fontWeight = FontWeight.Black,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                    Text("Reto " + "★".repeat(cuento.dificultad.coerceIn(1, 5)) + "☆".repeat(5 - cuento.dificultad.coerceIn(1, 5)),
+                                        color = Color(0xFFE0A100), fontSize = 15.sp, fontWeight = FontWeight.Black)
+                                }
+                                BotonJuego(onClick = { onAbrir(cuento) }, alto = 44.dp, tamanoTexto = 16) { Text("📖 ¡A leer!") }
                             }
                         }
                     }

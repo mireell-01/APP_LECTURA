@@ -1,5 +1,7 @@
 package com.lectoaventura.presentation.features.lectura.screens
 
+import com.lectoaventura.presentation.components.ColoresBoton
+import com.lectoaventura.presentation.components.BotonJuego
 import com.lectoaventura.presentation.components.tituloVisible
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -67,11 +69,11 @@ fun LecturaInteractivaScreen(estado: EstadoLectura, onVolver: ()->Unit, onReinte
         TextButton(onClick=onVolver) { Text("‹ Volver a mis cuentos",color=Violet,fontWeight=FontWeight.Black,fontSize=16.sp) }
         if(!conPortada) Text(s?.titulo?.let(::tituloVisible) ?: "Preparamos tu aventura…",fontSize=28.sp,lineHeight=33.sp,fontWeight=FontWeight.Black,color=Ink)
         if (estado.cargando) LinearProgressIndicator(Modifier.fillMaxWidth(),color=Violet)
-        estado.error?.let { Text(it,color=MaterialTheme.colorScheme.error); if(estado.puedeReintentar) Button(onClick=onReintentar,enabled=!estado.cargando){Text("Volver a intentar el envío")} }
+        estado.error?.let { Text(it,color=MaterialTheme.colorScheme.error); if(estado.puedeReintentar) BotonJuego(onClick=onReintentar,enabled=!estado.cargando,modifier=Modifier.fillMaxWidth(),color=ColoresBoton.Naranja){Text("Volver a intentar el envío")} }
         if (s!=null) {
             BarraLectura(s.respondidas, s.total)
             when {
-                s.estado=="ABANDONADA" -> { Text("Esta lectura estuvo pausada más de siete días. Puedes empezar de nuevo."); Button(onClick={onRepetir(s.versionId)},enabled=enabled){Text("Empezar de nuevo")} }
+                s.estado=="ABANDONADA" -> { Text("Esta lectura estuvo pausada más de siete días. Puedes empezar de nuevo."); BotonJuego(onClick={onRepetir(s.versionId)},enabled=enabled,modifier=Modifier.fillMaxWidth()){Text("Empezar de nuevo")} }
                 s.estado=="FINALIZADA" -> {
                     SonidoAlMostrar(R.raw.sonido_final, s.id)
                     Box(Modifier.fillMaxWidth().entradaConRebote(s.id)) {
@@ -85,8 +87,7 @@ fun LecturaInteractivaScreen(estado: EstadoLectura, onVolver: ()->Unit, onReinte
                             Text("🌱 Al principio pensabas: ${s.prediccion}",color=Ink,fontSize=17.sp,lineHeight=24.sp)
                             Text("🌟 Ahora piensas: ${s.reflexion}",color=Ink,fontSize=17.sp,lineHeight=24.sp)
                             if(s.pendientesRevision>0) Text("Tus ideas y opiniones quedaron guardadas para revisión. No tienen una única respuesta correcta.",color=Ink)
-                            Button(onClick=onVolver,shape=RoundedCornerShape(50),colors=ButtonDefaults.buttonColors(containerColor=Violet),
-                                modifier=Modifier.fillMaxWidth().heightIn(min=56.dp)){Text("Volver a mis cuentos ➜",fontWeight=FontWeight.Black,fontSize=18.sp)}
+                            BotonJuego(onClick=onVolver,modifier=Modifier.fillMaxWidth(),color=ColoresBoton.Verde){Text("Volver a mis cuentos ➜")}
                             TextButton(onClick={onRepetir(s.versionId)},enabled=enabled){Text("🔁 Leer y explorar otra vez",color=Violet,fontWeight=FontWeight.Bold)}
                         }
                         Confeti(s.id, Modifier.matchParentSize(), 60)
@@ -144,7 +145,7 @@ private fun LecturaEnCurso(s: SesionLectura, enabled: Boolean, leyendo: Boolean,
             // Las ilustraciones interiores se muestran entre párrafos, sin recortarlas.
             if(index==paragraphs.size/2) illustrations.forEach { RemoteLibraryImage(it.url,it.textoAlternativo,Modifier.fillMaxWidth().aspectRatio(1.35f)) }
         }
-        Button(onClick={cambiarLeyendo(false)},enabled=enabled,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(if(item==null) "Ya terminé de leer" else "Explorar la pregunta")}
+        BotonJuego(onClick={cambiarLeyendo(false)},enabled=enabled,modifier=Modifier.fillMaxWidth(),color=ColoresBoton.Verde){Text(if(item==null) "✅ Ya terminé de leer" else "🔎 Ir a la pregunta")}
     } else if(item!=null) {
         TextButton(onClick={cambiarLeyendo(true)},enabled=s.oraciones.isNotEmpty()){Text("Volver al texto")}
         s.ultimoResultado?.takeIf { !it.cerrada }?.let { PistaDestacada(it.pistasUsadas,it.retroalimentacion,Violet); ApoyoDePista(it) }
@@ -175,7 +176,7 @@ private fun TextoLibre(label: String, enabled: Boolean, key: String, button: Str
     var text by rememberSaveable(key) { mutableStateOf("") }
     BotonDictar({ text=(text+" "+it).trim().take(500) },enabled)
     OutlinedTextField(value=text,onValueChange={if(it.length<=500)text=it},label={Text(label)},enabled=enabled,modifier=Modifier.fillMaxWidth(),minLines=3,supportingText={Text("${text.length}/500 · Evita escribir datos personales")})
-    Button(onClick={onSubmit(text.trim())},enabled=enabled && text.isNotBlank(),modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(button)}
+    BotonJuego(onClick={onSubmit(text.trim())},enabled=enabled && text.isNotBlank(),modifier=Modifier.fillMaxWidth()){Text(button)}
 }
 
 @Composable
@@ -219,7 +220,7 @@ private fun Actividad(item: ActividadLectura,s: SesionLectura,enabled:Boolean,on
     }
     val answerReady=when(item.modalidad){"ESCRITURA"->text.isNotBlank();"ORDENAMIENTO"->ordered.isNotEmpty();else->selected.isNotEmpty()}
     val whyReady=!item.requiereJustificacion || if(s.rangoEdad=="R1")whyId!=null else why.isNotBlank()
-    Button(onClick={onResponder(RespuestaLectura(opcionIds=if(item.modalidad=="ORDENAMIENTO")ordered else if(item.modalidad=="SELECCION")selected else emptyList(),oracionIds=if(item.modalidad=="EVIDENCIA")selected else emptyList(),texto=text,justificacion=why,justificacionOpcionId=whyId))},enabled=enabled && answerReady && whyReady,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp)){Text(if(item.modalidad=="ESCRITURA") "Guardar mi idea" else "Comprobar mi respuesta")}
+    BotonJuego(onClick={onResponder(RespuestaLectura(opcionIds=if(item.modalidad=="ORDENAMIENTO")ordered else if(item.modalidad=="SELECCION")selected else emptyList(),oracionIds=if(item.modalidad=="EVIDENCIA")selected else emptyList(),texto=text,justificacion=why,justificacionOpcionId=whyId))},enabled=enabled && answerReady && whyReady,modifier=Modifier.fillMaxWidth(),color=ColoresBoton.Verde){Text(if(item.modalidad=="ESCRITURA") "💾 Guardar mi idea" else "✔️ Comprobar")}
 }
 
 /** Portada del cuento con su título justo debajo, en una misma tarjeta. */

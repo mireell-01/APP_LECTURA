@@ -1,5 +1,7 @@
 package com.lectoaventura.presentation.features.iam.screens
 
+import com.lectoaventura.presentation.components.ColoresBoton
+import com.lectoaventura.presentation.components.BotonJuego
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -74,32 +76,35 @@ fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String,
     }
     Surface(Modifier.fillMaxSize(), color = Paper) {
         Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 32.dp, bottomEnd = 32.dp))
+            // Cabecera compacta: búho al lado del nombre para que todo entre en la pantalla sin bajar.
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF7080FF), Color(0xFF4C22EF), Color(0xFF8353FF))))
-                .padding(horizontal = 24.dp, vertical = 28.dp)) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Image(painterResource(R.drawable.ilu_hero_buho), contentDescription = "Búho lector de LectoAventura",
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 170.dp))
-                    Text("LectoAventura", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                .statusBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Image(painterResource(R.drawable.ilu_hero_buho), contentDescription = "Búho lector de LectoAventura",
+                    modifier = Modifier.size(width = 104.dp, height = 92.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("LectoAventura", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black)
                     Text(if (registro) "¡Crea tu cuenta de lector!" else if (recuperar) "Recuperemos tu acceso" else "¿Quién va a leer hoy?",
-                        color = Gold, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                        color = Gold, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
-            Column(Modifier.fillMaxWidth().widthIn(max = 560.dp).padding(horizontal = 20.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (!registro && !recuperar) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    BotonRol("🧒", "Estudiante", true, Modifier.weight(1f)) {}
-                    BotonRol("🍎", "Docente", false, Modifier.weight(1f), enabled = !estado.cargando, onClick = onAccesoDocente)
+            Column(Modifier.fillMaxWidth().widthIn(max = 560.dp).padding(horizontal = 18.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Selector Estudiante | Docente en una sola píldora.
+                if (!registro && !recuperar) Row(Modifier.fillMaxWidth().clip(CircleShape).background(Color.White).padding(5.dp)) {
+                    SegmentoRol("🧒  Estudiante", true, Modifier.weight(1f)) {}
+                    SegmentoRol("🍎  Docente", false, Modifier.weight(1f), enabled = !estado.cargando, onClick = onAccesoDocente)
                 }
                 Surface(shape = RoundedCornerShape(26.dp), color = Color.White, border = BorderStroke(2.dp, Color(0xFFE2D6FF)), modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(if (registro) "Solo necesitas un usuario, una contraseña y tu edad." else if (recuperar) "Tu adulto responsable recibirá instrucciones en su correo." else "Escribe tu usuario y tu contraseña.",
-                            color = Ink, fontSize = 16.sp)
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (registro || recuperar) Text(if (registro) "Solo necesitas un usuario, una contraseña y tu edad." else "Tu adulto responsable recibirá instrucciones en su correo.",
+                            color = Ink, fontSize = 15.sp)
                         OutlinedTextField(value = usuario, onValueChange = { usuario = it.trim().lowercase(java.util.Locale.ROOT); error = null },
                             label = { Text("👤 Usuario") }, singleLine = true, enabled = !estado.cargando, shape = RoundedCornerShape(18.dp),
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = if (recuperar) ImeAction.Done else ImeAction.Next),
                             keyboardActions = KeyboardActions(onDone = { enviar() }),
-                            supportingText = { if (registro) Text("De 3 a 30 letras, números o guion bajo. No uses tu nombre completo.") },
+                            supportingText = if (registro) ({ Text("De 3 a 30 letras, números o guion bajo. No uses tu nombre completo.") }) else null,
                             modifier = Modifier.fillMaxWidth())
                         if (!recuperar) OutlinedTextField(value = password, onValueChange = { password = it; error = null },
                             label = { Text("🔑 Contraseña") }, singleLine = true, enabled = !estado.cargando, shape = RoundedCornerShape(18.dp),
@@ -114,7 +119,7 @@ fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String,
                                     )
                                 }
                             },
-                            supportingText = { if (registro) Text("Al menos 8 caracteres.") }, modifier = Modifier.fillMaxWidth())
+                            supportingText = if (registro) ({ Text("Al menos 8 caracteres.") }) else null, modifier = Modifier.fillMaxWidth())
                         if (registro) {
                             Text("¿Cuántos años tienes?", color = Ink, fontWeight = FontWeight.Bold)
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -133,24 +138,27 @@ fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String,
                             Text("⚠️ $it", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold,
                                 modifier = Modifier.fillMaxWidth().background(Color(0xFFFFE9EC), RoundedCornerShape(14.dp)).padding(12.dp))
                         }
-                        BotonPrincipal(
-                            if (estado.cargando) "Un momento…" else if (recuperar) "Enviar instrucciones ✉️" else if (registro) "¡Crear mi cuenta! ✨" else "¡Entrar a leer! ➜",
-                            enabled = !estado.cargando, onClick = ::enviar,
-                        )
+                        BotonJuego(onClick = ::enviar, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth(), alto = 54.dp, tamanoTexto = 20) {
+                            Text(if (estado.cargando) "Un momento…" else if (recuperar) "Enviar instrucciones ✉️" else if (registro) "¡Crear mi cuenta! ✨" else "¡Entrar a leer! ➜")
+                        }
                         if (estado.cargando) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Violet)
                     }
                 }
-                if (!recuperar) OutlinedButton(onClick = ::cambiarFormulario, enabled = !estado.cargando, shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(2.dp, Violet), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Text(if (registro) "Ya tengo cuenta · Entrar" else "✨ Soy nuevo · Crear mi cuenta", color = Violet, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                // Otras formas de entrar, lado a lado.
+                if (!registro && !recuperar) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    BotonJuego(onClick = onEntrarAula, enabled = !estado.cargando, modifier = Modifier.weight(1f), color = ColoresBoton.Blanco, alto = 58.dp, tamanoTexto = 14) {
+                        Text("🏫 Código\nde mi aula", lineHeight = 17.sp)
+                    }
+                    BotonJuego(onClick = ::cambiarFormulario, enabled = !estado.cargando, modifier = Modifier.weight(1f), color = ColoresBoton.Oro, alto = 58.dp, tamanoTexto = 14) {
+                        Text("✨ Soy nuevo\ncrear cuenta", lineHeight = 17.sp)
+                    }
                 }
-                if (!registro && !recuperar) OutlinedButton(onClick = onEntrarAula, enabled = !estado.cargando, shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(2.dp, Violet), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) {
-                    Text("🏫 Entrar con el código de mi aula", color = Violet, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                if (registro) BotonJuego(onClick = ::cambiarFormulario, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth(), color = ColoresBoton.Blanco, tamanoTexto = 16) {
+                    Text("Ya tengo cuenta · Entrar")
                 }
                 if (!registro && !recuperar) TextButton(onClick = { recuperar = true; password = ""; mostrarPassword = false; error = null; onLimpiar() },
                     enabled = !estado.cargando, modifier = Modifier.fillMaxWidth()) {
-                    Text("🤔 Olvidé mi contraseña", color = Muted)
+                    Text("🤔 Olvidé mi contraseña", color = Muted, fontWeight = FontWeight.Bold)
                 }
                 if (recuperar) TextButton(onClick = { recuperar = false; error = null; onLimpiar() }, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth()) {
                     Text("‹ Volver para entrar", color = Violet, fontWeight = FontWeight.Bold)
@@ -160,24 +168,11 @@ fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String,
     }
 }
 
+/** Una mitad del selector Estudiante | Docente. */
 @Composable
-private fun BotonRol(emoji: String, texto: String, seleccionado: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    Column(modifier.heightIn(min = 96.dp).shadow(if (seleccionado) 6.dp else 2.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
-        .background(if (seleccionado) Violet else Color.White)
-        .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(vertical = 12.dp, horizontal = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(emoji, fontSize = 32.sp)
-        Text(texto, color = if (seleccionado) Color.White else Ink, fontWeight = FontWeight.Black, fontSize = 15.sp, textAlign = TextAlign.Center)
-    }
-}
-
-@Composable
-private fun BotonPrincipal(texto: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().heightIn(min = 58.dp).shadow(if (enabled) 5.dp else 0.dp, CircleShape).clip(CircleShape)
-        .background(if (enabled) Brush.verticalGradient(listOf(Color(0xFF9E60FF), Color(0xFF6324F5), Color(0xFF4B13DE)))
-            else Brush.verticalGradient(listOf(Color(0xFFBDB3D9), Color(0xFFBDB3D9))))
-        .clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
-        contentAlignment = Alignment.Center) {
-        Text(texto, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
+private fun SegmentoRol(texto: String, seleccionado: Boolean, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(modifier.clip(CircleShape).background(if (seleccionado) Violet else Color.Transparent)
+        .clickable(enabled = enabled, role = Role.Tab, onClick = onClick).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+        Text(texto, color = if (seleccionado) Color.White else Ink, fontWeight = FontWeight.Black, fontSize = 16.sp)
     }
 }
