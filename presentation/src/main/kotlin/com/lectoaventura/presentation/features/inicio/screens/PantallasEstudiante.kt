@@ -355,12 +355,7 @@ internal fun CuadrosLogros(p: PasaporteLector) {
 /** Botón principal morado en forma de píldora. */
 @Composable
 internal fun BotonPildora(texto: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().heightIn(min = 56.dp).shadow(if (enabled) 5.dp else 0.dp, CircleShape).clip(CircleShape)
-        .background(Brush.verticalGradient(listOf(Color(0xFF9E60FF), Color(0xFF6324F5), Color(0xFF4B13DE))))
-        .border(2.dp, Color(0xFFBC96FF), CircleShape).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(12.dp),
-        contentAlignment = Alignment.Center) {
-        Text(texto, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
-    }
+    com.lectoaventura.presentation.components.BotonJuego(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(), tamanoTexto = 19) { Text(texto) }
 }
 
 /** Selector de avatar: el niño toca un personaje y queda guardado en su perfil. */
@@ -518,6 +513,28 @@ internal fun TarjetaTareasProfe(tareas: List<TareaAlumno>, onCuento: (String) ->
                     .clickable(role = Role.Button) { t.versionId?.let(onCuento) ?: onMision() }
                     .padding(horizontal = 14.dp, vertical = 8.dp)) { Text("¡Leer! ›", color = Tinta, fontSize = 15.sp, fontWeight = FontWeight.Black) }
             }
+        }
+    }
+}
+
+/** «✨ Elegido para tu nivel»: el cuento que la app eligió con la prueba inicial y el avance del niño. */
+@Composable
+internal fun TarjetaParaTuNivel(titulo: String, motivo: String, onLeer: () -> Unit) {
+    Row(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp))
+        .background(Brush.horizontalGradient(listOf(Color(0xFF7B4DFF), Color(0xFF5B2EEA))))
+        .clickable(role = Role.Button, onClick = onLeer).padding(14.dp)
+        .semantics { contentDescription = "Elegido para tu nivel: $titulo. $motivo" },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(58.dp).clip(CircleShape).background(Color.White.copy(alpha = .2f)), contentAlignment = Alignment.Center) {
+            Text("✨", fontSize = 30.sp, modifier = Modifier.flotando(altura = 4f))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Elegido para tu nivel", color = Color(0xFFFFD447), fontSize = 13.sp, fontWeight = FontWeight.Black)
+            Text(titulo, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text("🎯 $motivo", color = Color.White.copy(alpha = .9f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.shadow(3.dp, CircleShape).clip(CircleShape).background(Oro).padding(horizontal = 14.dp, vertical = 8.dp)) {
+            Text("¡Leer! ›", color = Tinta, fontSize = 15.sp, fontWeight = FontWeight.Black)
         }
     }
 }

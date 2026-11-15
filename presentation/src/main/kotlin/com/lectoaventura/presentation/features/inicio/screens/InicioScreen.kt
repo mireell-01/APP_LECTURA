@@ -169,6 +169,12 @@ fun InicioScreen(
                             pasaporte.mensajeDocente?.let { TarjetaMensajeProfe(it.texto) { onMensajeLeido(it.id) } }
                             if (pasaporte.tareas.isNotEmpty()) TarjetaTareasProfe(pasaporte.tareas,
                                 onCuento = onAbrirCuento, onMision = { tab = 1 })
+                            // Tras la prueba inicial, el cuento elegido para su nivel (practica su habilidad más baja).
+                            progreso.perfil?.recomendaciones?.let { recs ->
+                                (recs.firstOrNull { it.motivo.startsWith("Practica") } ?: recs.firstOrNull())?.let { r ->
+                                    TarjetaParaTuNivel(tituloVisible(r.titulo), r.motivo) { onAbrirCuento(r.versionId) }
+                                }
+                            }
                             TarjetaRetoInicio(reto.reto?.titulo?.let(::tituloVisible), reto.reto?.estado == "COMPLETADO") { verReto = true }
                             TarjetaValorDelDia()
                         }
@@ -548,12 +554,7 @@ private fun LecturaPublicadaScreen(lectura: LecturaEducativa, onVolver: () -> Un
 
 @Composable
 private fun MagicButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Box(modifier.fillMaxWidth().shadow(4.dp, CircleShape).clip(CircleShape)
-        .background(Brush.verticalGradient(listOf(Color(0xFF9E60FF), Color(0xFF6324F5), Color(0xFF4B13DE))))
-        .border(2.dp, Color(0xFFBC96FF), CircleShape).clickable(role = Role.Button, onClick = onClick)
-        .padding(horizontal = 16.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
-        Text(text, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
-    }
+    com.lectoaventura.presentation.components.BotonJuego(onClick = onClick, modifier = modifier.fillMaxWidth(), tamanoTexto = 21) { Text(text) }
 }
 
 @Composable

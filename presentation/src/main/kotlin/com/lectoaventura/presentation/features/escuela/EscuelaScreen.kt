@@ -895,8 +895,7 @@ private fun Pildora(texto: String, elegida: Boolean, borde: Boolean = false, onC
 
 @Composable
 private fun BotonGrande(texto: String, enabled: Boolean = true, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = MoradoD),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)) { Text(texto, fontWeight = FontWeight.Black, fontSize = 16.sp) }
+    com.lectoaventura.presentation.components.BotonJuego(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth(), tamanoTexto = 16) { Text(texto) }
 }
 
 private fun atributosA4(): PrintAttributes = PrintAttributes.Builder()
