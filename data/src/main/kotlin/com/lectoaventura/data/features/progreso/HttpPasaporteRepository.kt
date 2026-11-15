@@ -33,6 +33,21 @@ class HttpPasaporteRepository(private val baseUrl: String, private val acceso: H
         })
     }
 
+    override fun tareasDelAula(): TareasDelAula? = synchronized(acceso) {
+        val cuerpo = runCatching { pedirJson("GET", "/yo/tareas", null, true) }.getOrNull()?.takeIf { it.first in 200..299 }?.second ?: return@synchronized null
+        runCatching {
+            val lista = cuerpo.getJSONArray("tareas")
+            val tareas = (0 until minOf(lista.length(), 10)).map { i -> lista.getJSONObject(i).let { t ->
+                TareaAlumno(t.getString("id"), t.getString("titulo"), t.optString("versionId").takeIf { !t.isNull("versionId") && it.isNotBlank() },
+                    t.optString("misionId").takeIf { !t.isNull("misionId") && it.isNotBlank() }, t.getString("fechaLimite"), t.getBoolean("completada"))
+            } }
+            val mensaje = cuerpo.optJSONObject("mensaje")?.let { MensajeDocente(it.getString("id"), it.getString("texto").take(140), it.getString("creadoEn")) }
+            TareasDelAula(tareas, mensaje)
+        }.getOrNull()
+    }
+
+    override fun marcarMensajeLeido(id: String) { synchronized(acceso) { runCatching { pedirJson("POST", "/yo/mensajes/$id/leido", JSONObject(), true) } } }
+
     private fun aMiAula(json: JSONObject) = MiAula(json.getString("estado"), json.optString("aula").takeIf { !json.isNull("aula") && it.isNotBlank() })
 
     /** Pide una ruta del estudiante y devuelve el estado HTTP y el cuerpo (si es JSON). */

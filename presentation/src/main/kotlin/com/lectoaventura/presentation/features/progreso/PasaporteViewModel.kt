@@ -32,9 +32,11 @@ class PasaporteViewModel(private val repository: PasaporteRepository) : ViewMode
             val result = runCatching { repository.obtener() }
             val liga = repository.liga()
             val miAula = repository.miAula()
+            val delAula = repository.tareasDelAula()
             main.post {
                 if (!destroyed && current == generation) estado = result.fold(
-                    onSuccess = { EstadoPasaporte(it, liga = liga, miAula = miAula, estudianteId = studentId) },
+                    onSuccess = { EstadoPasaporte(it, liga = liga, miAula = miAula, estudianteId = studentId,
+                        tareas = delAula?.tareas ?: emptyList(), mensajeDocente = delAula?.mensaje) },
                     onFailure = { estado.copy(cargando = false, error = (it as? FalloPasaporte)?.detalle ?: "No pudimos cargar tu pasaporte.") },
                 )
             }
@@ -56,6 +58,13 @@ class PasaporteViewModel(private val repository: PasaporteRepository) : ViewMode
                 )
             }
         }
+    }
+
+    /** El niño cierra el mensaje de su docente: se oculta enseguida y se marca como leído. */
+    fun mensajeLeido(id: String) {
+        if (estado.mensajeDocente?.id != id || destroyed) return
+        estado = estado.copy(mensajeDocente = null)
+        executor.execute { repository.marcarMensajeLeido(id) }
     }
 
     override fun onCleared() { destroyed = true; generation++; main.removeCallbacksAndMessages(null); executor.shutdownNow() }

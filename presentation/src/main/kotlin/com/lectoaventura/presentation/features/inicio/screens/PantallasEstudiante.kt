@@ -1,5 +1,7 @@
 package com.lectoaventura.presentation.features.inicio.screens
 
+import com.lectoaventura.presentation.components.tituloVisible
+import com.lectoaventura.domain.features.progreso.TareaAlumno
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -146,18 +148,57 @@ internal fun ArteImagen(@DrawableRes arte: Int, modifier: Modifier = Modifier.fi
 /** Reto del día en el inicio: imagen, título y botón amarillo para jugarlo. */
 @Composable
 internal fun TarjetaRetoInicio(titulo: String?, completado: Boolean, onAbrir: () -> Unit) {
-    Column(Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(Color.White)
-        .border(2.dp, Color(0xFFEDE6FF), RoundedCornerShape(26.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("🎯  Reto del día", color = Tinta, fontSize = 21.sp, fontWeight = FontWeight.Black)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            ArteImagen(R.drawable.ilu_mini_rio, Modifier.size(width = 110.dp, height = 82.dp).clip(RoundedCornerShape(16.dp)))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(titulo ?: "Una pregunta corta para practicar", color = Tinta, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Box(Modifier.shadow(3.dp, CircleShape).clip(CircleShape).background(if (completado) Color(0xFFDDF7E6) else Oro)
-                    .clickable(role = Role.Button, onClick = onAbrir).padding(horizontal = 16.dp, vertical = 9.dp)) {
-                    Text(if (completado) "✅ ¡Completado!" else "¡Jugar ahora! ›", color = Tinta, fontWeight = FontWeight.Black, fontSize = 16.sp)
-                }
+    // Misión del día, al estilo de las apps de idiomas: color cálido, recompensa y barra de avance.
+    Row(Modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp))
+        .background(Brush.horizontalGradient(if (completado) listOf(Color(0xFF2BC27A), Color(0xFF12A36B)) else listOf(Color(0xFFFFA63D), Color(0xFFFF7A45))))
+        .clickable(role = Role.Button, onClick = onAbrir).semantics { contentDescription = "Reto del día" + if (completado) ", completado" else "" }
+        .padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(58.dp).clip(CircleShape).background(Color.White.copy(alpha = .25f)), contentAlignment = Alignment.Center) {
+            Text(if (completado) "🏆" else "🎯", fontSize = 30.sp)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Reto del día", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black)
+            Text(titulo ?: "Una pregunta corta para practicar", color = Color.White.copy(alpha = .92f), fontSize = 13.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color.White.copy(alpha = .3f))) {
+                Box(Modifier.fillMaxWidth(if (completado) 1f else 0.08f).fillMaxHeight().clip(CircleShape).background(Color.White))
             }
+        }
+        Text(if (completado) "✅" else "+15⭐", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
+    }
+}
+
+/** Valores que se van turnando cada día en el Inicio, con una frase sencilla para los niños. */
+private val VALORES_DEL_DIA = listOf(
+    Triple("🤝", "Amistad", "Un buen amigo escucha, comparte y ayuda."),
+    Triple("🌱", "Responsabilidad", "Cumplo lo que me toca, aunque nadie me vea."),
+    Triple("💡", "Solidaridad", "Ayudo con lo que tengo a quien lo necesita."),
+    Triple("🔍", "Honestidad", "Digo la verdad, aunque a veces cueste."),
+    Triple("🗣️", "Respeto", "Escucho a los demás, aunque piensen distinto."),
+    Triple("💪", "Perseverancia", "Si algo no me sale, lo vuelvo a intentar."),
+    Triple("🌎", "Cuidar la naturaleza", "Cuido el agua, las plantas y los animales."),
+    Triple("🌿", "Paciencia", "Sé esperar mi turno con calma."),
+    Triple("🙏", "Gratitud", "Doy las gracias por lo que recibo."),
+    Triple("✨", "Curiosidad", "Pregunto, exploro y aprendo cada día."),
+)
+
+/** «Valor del día»: un valor distinto cada día para conversar en casa y en el aula. */
+@Composable
+internal fun TarjetaValorDelDia() {
+    val dia = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+    val (emoji, nombre, frase) = VALORES_DEL_DIA[dia % VALORES_DEL_DIA.size]
+    Row(Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp))
+        .background(Brush.horizontalGradient(listOf(Color(0xFFFFF0F4), Color(0xFFFFF8E8))))
+        .border(2.dp, Color(0xFFFFC2D1), RoundedCornerShape(26.dp)).padding(14.dp)
+        .semantics { contentDescription = "Valor del día: $nombre. $frase" },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(58.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+            Text(emoji, fontSize = 30.sp, modifier = Modifier.flotando(altura = 4f))
+        }
+        Column(Modifier.weight(1f)) {
+            Text("💛 Valor del día", color = Color(0xFFB8304F), fontSize = 12.sp, fontWeight = FontWeight.Black)
+            Text(nombre, color = Tinta, fontSize = 19.sp, fontWeight = FontWeight.Black)
+            Text(frase, color = Tinta.copy(alpha = .8f), fontSize = 14.sp, lineHeight = 19.sp)
         }
     }
 }
@@ -428,5 +469,55 @@ internal fun TarjetaMiAula(miAula: MiAula?, enviando: Boolean, mensaje: String?,
             }
         }
         mensaje?.let { Text(it, color = if (it.startsWith("¡Listo")) Verde else MaterialTheme.colorScheme.error, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+    }
+}
+
+/** «💌 Mensaje de tu profe»: el ánimo de la docente, con un botón para guardarlo en el corazón. */
+@Composable
+internal fun TarjetaMensajeProfe(texto: String, onLeido: () -> Unit) {
+    Row(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp))
+        .background(Brush.horizontalGradient(listOf(Color(0xFFFFE3F1), Color(0xFFFFF4E0))))
+        .border(2.dp, Color(0xFFFFB3D4), RoundedCornerShape(26.dp)).padding(14.dp)
+        .semantics { contentDescription = "Mensaje de tu profe: $texto" },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("💌", fontSize = 34.sp, modifier = Modifier.flotando(altura = 4f))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Mensaje de tu profe", color = Color(0xFFB8304F), fontSize = 13.sp, fontWeight = FontWeight.Black)
+            Text(texto, color = Tinta, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold)
+        }
+        Box(Modifier.clip(CircleShape).background(Color.White).clickable(role = Role.Button, onClick = onLeido)
+            .padding(horizontal = 12.dp, vertical = 8.dp)) { Text("❤️ Gracias", color = Color(0xFFB8304F), fontSize = 14.sp, fontWeight = FontWeight.Black) }
+    }
+}
+
+/** «📋 Tareas de mi profe»: lo que la docente asignó, con su fecha y un botón para empezar. */
+@Composable
+internal fun TarjetaTareasProfe(tareas: List<TareaAlumno>, onCuento: (String) -> Unit, onMision: () -> Unit) {
+    val pendientes = tareas.count { !it.completada }
+    Column(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp)).background(Color.White)
+        .border(2.dp, Color(0xFFCFE0FF), RoundedCornerShape(26.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("📋 Tareas de mi profe", color = Tinta, fontSize = 19.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+            Text(if (pendientes == 0) "¡Todas listas! 🎉" else "$pendientes por hacer", color = if (pendientes == 0) Color(0xFF07844B) else Color(0xFF1C64D8),
+                fontSize = 13.sp, fontWeight = FontWeight.Black)
+        }
+        tareas.take(3).forEach { t ->
+            val vence = runCatching {
+                java.time.Instant.parse(t.fechaLimite).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                    .format(java.time.format.DateTimeFormatter.ofPattern("EEEE d", java.util.Locale("es", "PE")))
+            }.getOrDefault("")
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(if (t.completada) Color(0xFFE9FAF0) else Color(0xFFEFF5FF))
+                .padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(if (t.completada) "✅" else if (t.misionId != null) "🗺️" else "📖", fontSize = 26.sp)
+                Column(Modifier.weight(1f)) {
+                    Text(tituloVisible(t.titulo.removePrefix("Misión · ")), color = Tinta, fontSize = 15.sp, fontWeight = FontWeight.Black,
+                        maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(if (t.completada) "¡Hecha!" else "Hasta el $vence", color = Tinta.copy(alpha = .7f), fontSize = 13.sp)
+                }
+                if (!t.completada) Box(Modifier.shadow(3.dp, CircleShape).clip(CircleShape).background(Oro)
+                    .clickable(role = Role.Button) { t.versionId?.let(onCuento) ?: onMision() }
+                    .padding(horizontal = 14.dp, vertical = 8.dp)) { Text("¡Leer! ›", color = Tinta, fontSize = 15.sp, fontWeight = FontWeight.Black) }
+            }
+        }
     }
 }

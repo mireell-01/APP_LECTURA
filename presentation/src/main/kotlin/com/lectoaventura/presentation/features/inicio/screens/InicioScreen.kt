@@ -99,6 +99,7 @@ fun InicioScreen(
     onActualizarProgreso: () -> Unit = {},
     pasaporte: EstadoPasaporte = EstadoPasaporte(),
     onActualizarPasaporte: () -> Unit = {},
+    onMensajeLeido: (String) -> Unit = {},
     onUnirmeAula: (String) -> Unit = {},
     reto: EstadoReto = EstadoReto(),
     onActualizarReto: () -> Unit = {},
@@ -164,7 +165,12 @@ fun InicioScreen(
                             if (diagnosticoPausado) TarjetaAviso("Tu reto quedó guardado", "Puedes continuar el diagnóstico cuando estés listo.") {
                                 MagicButton("Continuar diagnóstico  ➜", onClick = onReanudarDiagnostico)
                             }
+                            // Lo que pidió la docente va primero: su mensaje y sus tareas.
+                            pasaporte.mensajeDocente?.let { TarjetaMensajeProfe(it.texto) { onMensajeLeido(it.id) } }
+                            if (pasaporte.tareas.isNotEmpty()) TarjetaTareasProfe(pasaporte.tareas,
+                                onCuento = onAbrirCuento, onMision = { tab = 1 })
                             TarjetaRetoInicio(reto.reto?.titulo?.let(::tituloVisible), reto.reto?.estado == "COMPLETADO") { verReto = true }
+                            TarjetaValorDelDia()
                         }
                         Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp), contentAlignment = Alignment.TopCenter) {
                             RecorridoMundos(unidadesRecorrido(aventura, mapaAventura), cargando = cargandoAventura,

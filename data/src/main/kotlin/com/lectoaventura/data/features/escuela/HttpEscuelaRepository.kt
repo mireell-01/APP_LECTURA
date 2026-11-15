@@ -44,8 +44,8 @@ class HttpEscuelaRepository(private val base:String,private val acceso:HttpAcces
     override fun listar()=request("GET","aulas").array("aulas").let{a->(0 until a.length()).map{a.getJSONObject(it).let{x->AulaDocente(x.getString("id"),x.getString("nombre"),x.getInt("grado"),x.getInt("anioLectivo"),x.getString("codigo"),x.getString("estado"),x.getString("institucion"),x.getInt("estudiantes"))}}}
     private fun skill(x:JSONObject)=HabilidadLector(x.getString("codigo"),x.getString("nombre"),x.getDouble("valor"),x.getInt("itemsContados"),if(x.isNull("nivel"))null else x.getString("nivel"),x.getString("etiqueta"),x.getBoolean("aReforzar"))
     override fun detalle(id:String):Triple<List<EstudianteAula>,List<RubricaDocente>,List<AsignacionDocente>> {
-        val j=request("GET","aulas/$id");val students=j.array("estudiantes").let{a->(0 until a.length()).map{a.getJSONObject(it).let{x->EstudianteAula(x.getString("id"),x.getString("alias"),x.getString("avatarCodigo"),x.getString("estado"),x.getJSONArray("habilidades").let{hs->(0 until hs.length()).map{skill(hs.getJSONObject(it))}},x.getJSONObject("resumen").getInt("pendientesRevision"))}}}
-        val assignments=j.array("asignaciones").let{a->(0 until a.length()).map{a.getJSONObject(it).let{x->AsignacionDocente(x.getString("id"),x.getString("titulo"),x.getString("fechaLimite"),x.getString("estado"),x.getInt("destinatarios"),x.optInt("completadas"))}}}
+        val j=request("GET","aulas/$id");val students=j.array("estudiantes").let{a->(0 until a.length()).map{a.getJSONObject(it).let{x->EstudianteAula(x.getString("id"),x.getString("alias"),x.getString("avatarCodigo"),x.getString("estado"),x.getJSONArray("habilidades").let{hs->(0 until hs.length()).map{skill(hs.getJSONObject(it))}},x.getJSONObject("resumen").getInt("pendientesRevision"),if(x.isNull("ultimaLectura")) null else x.optString("ultimaLectura").takeIf{it.isNotBlank()})}}}
+        val assignments=j.array("asignaciones").let{a->(0 until a.length()).map{a.getJSONObject(it).let{x->AsignacionDocente(x.getString("id"),x.getString("titulo"),x.getString("fechaLimite"),x.getString("estado"),x.getInt("destinatarios"),x.optInt("completadas"),x.optJSONArray("alumnos")?.let{al->(0 until minOf(al.length(),45)).map{i->al.getJSONObject(i).let{y->AlumnoTarea(y.getString("alias"),y.optString("avatarCodigo","BUHO"),y.getBoolean("completada"))}}}?:emptyList())}}}
         return Triple(students,rubric(j),assignments)
     }
     override fun misionesDisponibles(aulaId:String):List<MisionAsignableDocente> =
@@ -79,6 +79,20 @@ class HttpEscuelaRepository(private val base:String,private val acceso:HttpAcces
     }
     override fun decidirSolicitud(solicitudId:String,aceptar:Boolean){request("POST","solicitudes-aula/$solicitudId/decision",JSONObject().put("aceptar",aceptar))}
     override fun archivar(aulaId:String){request("POST","aulas/$aulaId/archivo")}
+    override fun enviarMensaje(aulaId:String,estudianteId:String,texto:String){
+        require(texto.trim().length in 2..140)
+        request("POST","aulas/$aulaId/estudiantes/$estudianteId/mensajes",JSONObject().put("texto",texto.trim()))
+    }
+    override fun tarjetasAcceso(aulaId:String,estudianteIds:List<String>):Pair<List<CredencialImportadaDocente>,Int> {
+        val response=request("POST","aulas/$aulaId/tarjetas-acceso",JSONObject().put("estudianteIds",org.json.JSONArray(estudianteIds)))
+        val rows=response.getJSONArray("tarjetas")
+        val tarjetas=(0 until rows.length()).map { i -> rows.getJSONObject(i).let { row ->
+            val pin=row.getString("pin")
+            require(Regex("^\\d{4}$").matches(pin))
+            CredencialImportadaDocente(0,row.getString("id"),row.getString("alias"),row.getString("avatarCodigo"),pin)
+        } }
+        return tarjetas to response.optInt("omitidos",0)
+    }
     override fun matricular(aulaId:String,input:NuevoEstudianteAula){request("POST","aulas/$aulaId/estudiantes",JSONObject().put("id",input.id).put("alias",input.alias).put("anioNacimiento",input.anioNacimiento).put("mesNacimiento",input.mesNacimiento).put("avatarCodigo",input.avatarCodigo).put("pin",input.pin))}
     override fun importarCsv(aulaId:String,contenido:String):ResultadoImportacionCsv {
         require(contenido.isNotBlank() && contenido.length <= 100000)

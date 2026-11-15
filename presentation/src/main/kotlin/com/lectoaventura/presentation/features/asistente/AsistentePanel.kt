@@ -78,24 +78,21 @@ fun AsistentePanel(estado: EstadoAsistente, onAbrir: () -> Unit, onOcultar: () -
 @Composable
 fun ActivacionAsistentePanel(estado: EstadoActivacion, titulo: String, onCambiar: (String, Boolean) -> Unit,
     onTodos: ((Boolean) -> Unit)? = null, onActualizar: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(titulo, style = MaterialTheme.typography.titleMedium)
-            Text("Guía con preguntas y pistas durante la lectura. Nunca da la respuesta, no pide datos personales y permite 10 intercambios por lectura.",
-                style = MaterialTheme.typography.bodySmall)
-            val datos = estado.datos
-            if (estado.cargando) LinearProgressIndicator(Modifier.fillMaxWidth())
-            estado.error?.let { Text(it, color = MaterialTheme.colorScheme.error); TextButton(onClick = onActualizar) { Text("Volver a intentar") } }
-            if (datos != null) {
-                if (!datos.plataformaHabilitada) Text("La administración aún no habilitó el asistente en la plataforma. Tu elección quedará guardada.",
-                    color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                if (datos.estudiantes.isEmpty()) Text("No hay estudiantes para mostrar.")
-                if (onTodos != null && datos.estudiantes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { onTodos(true) }, enabled = !estado.cargando) { Text("Activar a todos") }
-                    OutlinedButton(onClick = { onTodos(false) }, enabled = !estado.cargando) { Text("Desactivar a todos") }
-                }
-                datos.estudiantes.forEach { e -> FilaActivacion(e, !estado.cargando, onCambiar) }
+    // Compacto: una línea de ayuda, dos botoncitos para todos y un interruptor por niño.
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (titulo.isNotBlank()) Text(titulo, style = MaterialTheme.typography.titleMedium)
+        Text("💡 Orienta con preguntas; nunca da la respuesta.", color = Muted, fontSize = 13.sp)
+        val datos = estado.datos
+        if (estado.cargando) LinearProgressIndicator(Modifier.fillMaxWidth())
+        estado.error?.let { Text(it, color = MaterialTheme.colorScheme.error); TextButton(onClick = onActualizar) { Text("🔄 Reintentar") } }
+        if (datos != null) {
+            if (!datos.plataformaHabilitada) Text("⚠️ La administración aún no lo habilitó.", color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+            if (datos.estudiantes.isEmpty()) Text("Sin estudiantes.", color = Muted)
+            if (onTodos != null && datos.estudiantes.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = { onTodos(true) }, enabled = !estado.cargando) { Text("✅ Todos") }
+                FilledTonalButton(onClick = { onTodos(false) }, enabled = !estado.cargando) { Text("⛔ Ninguno") }
             }
+            datos.estudiantes.forEach { e -> FilaActivacion(e, !estado.cargando, onCambiar) }
         }
     }
 }

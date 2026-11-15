@@ -1,6 +1,8 @@
 package com.lectoaventura.presentation.features.escuela
 
 import android.content.Context
+import android.graphics.BitmapFactory
+import com.lectoaventura.presentation.R
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
@@ -30,6 +32,8 @@ private val IDEAS_EN_CASA = mapOf(
     "CRI" to "Pregúntenle qué le pareció el cuento y si haría lo mismo que el personaje. Toda opinión vale si la explica.",
     "ARG" to "Pídanle que diga «yo pienso que… porque…» y que muestre en el texto la parte que lo demuestra.",
 )
+
+private val EMOJIS = mapOf("LIT" to "🔎", "INF" to "🕵️", "VOC" to "📖", "CRI" to "💭", "ARG" to "🗣️")
 
 private val NOMBRES = mapOf("LIT" to "Encontrar información", "INF" to "Deducir lo que no se dice", "VOC" to "Entender palabras",
     "CRI" to "Dar su opinión", "ARG" to "Explicar sus razones")
@@ -78,80 +82,127 @@ internal class InformePapasPrintAdapter(
     private fun dibujar(page: android.graphics.pdf.PdfDocument.Page) {
         val canvas = page.canvas
         val ancho = page.info.pageWidth.toFloat()
-        val margen = 36f
+        val alto = page.info.pageHeight.toFloat()
+        val margen = 32f
         val util = ancho - margen * 2
-        val morado = android.graphics.Color.rgb(100, 40, 245)
-        val tinta = android.graphics.Color.rgb(33, 9, 81)
-        val suave = android.graphics.Color.rgb(110, 95, 150)
-        val texto = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = tinta; textSize = 11f; typeface = Typeface.create("sans-serif", Typeface.NORMAL) }
-        val negrita = TextPaint(texto).apply { typeface = Typeface.create("sans-serif", Typeface.BOLD) }
-        val relleno = Paint(Paint.ANTI_ALIAS_FLAG)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
-        // Encabezado morado.
-        relleno.color = morado
-        canvas.drawRoundRect(RectF(margen, margen, ancho - margen, margen + 78f), 14f, 14f, relleno)
-        negrita.color = android.graphics.Color.WHITE; negrita.textSize = 20f
-        canvas.drawText("Informe de lectura para la familia", margen + 18f, margen + 32f, negrita)
-        texto.color = android.graphics.Color.WHITE; texto.textSize = 11f
-        val fecha = SimpleDateFormat("dd/MM/yyyy", Locale("es", "PE")).format(Date())
-        canvas.drawText("LectoAventura · Aula ${aula.ifBlank { "—" }} · $fecha", margen + 18f, margen + 54f, texto)
-        var y = margen + 112f
+        // Encabezado con degradado de la app y el búho lector.
+        p.shader = android.graphics.LinearGradient(margen, 0f, ancho - margen, 0f, PaletaPdf.MORADO, android.graphics.Color.rgb(229, 72, 140),
+            android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawRoundRect(RectF(margen, margen, ancho - margen, margen + 104f), 18f, 18f, p)
+        p.shader = null
+        p.color = android.graphics.Color.WHITE; p.alpha = 60
+        canvas.drawCircle(ancho - margen - 60f, margen + 52f, 58f, p); p.alpha = 255
+        runCatching { BitmapFactory.decodeResource(context.resources, R.drawable.ilu_hero_buho) }.getOrNull()?.let { buho ->
+            val lado = 92f
+            val altoBuho = lado * buho.height / buho.width.coerceAtLeast(1)
+            canvas.drawBitmap(buho, null, RectF(ancho - margen - 14f - lado, margen + 52f - altoBuho / 2f, ancho - margen - 14f, margen + 52f + altoBuho / 2f),
+                Paint(Paint.FILTER_BITMAP_FLAG))
+        }
+        canvas.drawText("Informe de lectura", margen + 20f, margen + 40f, pinturaTexto(android.graphics.Color.WHITE, 24f, negrita = true))
+        canvas.drawText("Para la familia de ${alumno.alias}", margen + 20f, margen + 62f, pinturaTexto(android.graphics.Color.WHITE, 13f))
+        val fecha = SimpleDateFormat("d 'de' MMMM 'de' yyyy", Locale("es", "PE")).format(Date())
+        val pie = pinturaTexto(android.graphics.Color.WHITE, 10f).apply { alpha = 220 }
+        textoAjustado(canvas, "LectoAventura · Aula ${aula.ifBlank { "—" }} · $fecha", margen + 20f, margen + 84f, util - 150f, pie)
+        var y = margen + 130f
 
-        // Estudiante y resumen.
-        negrita.color = tinta; negrita.textSize = 18f
-        canvas.drawText(alumno.alias, margen, y, negrita); y += 22f
+        // Niño con su avatar y una frase de ánimo.
+        dibujarAvatar(canvas, alumno.avatarCodigo, margen + 30f, y + 26f, 28f)
+        canvas.drawText(alumno.alias, margen + 72f, y + 22f, pinturaTexto(PaletaPdf.TINTA, 20f, negrita = true))
+        canvas.drawText("¡Cada cuento es una nueva aventura! Gracias por leer con tu hijo o hija.", margen + 72f, y + 40f,
+            pinturaTexto(PaletaPdf.SUAVE, 10.5f))
+        y += 72f
+
+        // Tres cuadros de resumen.
         val terminados = detalle.sesiones.count { it.estado == "FINALIZADA" }
         val tasas = detalle.sesiones.mapNotNull { it.tasaAciertoSinPista }
-        texto.color = suave; texto.textSize = 11f
-        canvas.drawText("Cuentos terminados: $terminados   ·   Aciertos sin pistas: ${if (tasas.isEmpty()) "—" else "${tasas.average().toInt()} %"}",
-            margen, y, texto); y += 26f
+        val cuadros = listOf(
+            Triple("📚", "$terminados", "cuentos terminados") to PaletaPdf.MENTA,
+            Triple("🎯", if (tasas.isEmpty()) "—" else "${tasas.average().toInt()} %", "aciertos sin pistas") to PaletaPdf.CIELO,
+            Triple("📖", "${detalle.sesiones.size}", "lecturas empezadas") to PaletaPdf.ORO_CLARO,
+        )
+        val anchoCuadro = (util - 20f) / 3f
+        cuadros.forEachIndexed { k, (datos, fondo) ->
+            val x = margen + k * (anchoCuadro + 10f)
+            p.color = fondo
+            canvas.drawRoundRect(RectF(x, y, x + anchoCuadro, y + 58f), 14f, 14f, p)
+            EmojiPdf.dibujar(canvas, datos.first, x + 24f, y + 29f, 26f)
+            canvas.drawText(datos.second, x + 46f, y + 30f, pinturaTexto(PaletaPdf.TINTA, 20f, negrita = true))
+            textoAjustado(canvas, datos.third, x + 46f, y + 45f, anchoCuadro - 52f, pinturaTexto(PaletaPdf.SUAVE, 9.5f))
+        }
+        y += 84f
 
         // Lecturas recientes.
-        negrita.textSize = 13f
-        canvas.drawText("Lecturas recientes", margen, y, negrita); y += 18f
-        texto.color = tinta
+        titulo(canvas, "🗓️", "Lecturas recientes", y); y += 14f
         val recientes = detalle.sesiones.take(5)
-        if (recientes.isEmpty()) { canvas.drawText("Todavía no tiene lecturas.", margen, y, texto); y += 16f }
+        if (recientes.isEmpty()) { canvas.drawText("Todavía no tiene lecturas. ¡Pronto empezará su aventura!", margen, y + 12f, pinturaTexto(PaletaPdf.SUAVE, 11f)); y += 22f }
         recientes.forEach { s ->
-            val linea = "• ${tituloVisible(s.titulo)} (${if (s.estado == "FINALIZADA") "terminado" else "en curso"})"
-            canvas.drawText(TextUtils.ellipsize(linea, texto, util, TextUtils.TruncateAt.END).toString(), margen, y, texto); y += 16f
+            val terminado = s.estado == "FINALIZADA"
+            p.color = if (terminado) PaletaPdf.MENTA else PaletaPdf.MORADO_CLARO
+            canvas.drawRoundRect(RectF(margen, y, ancho - margen, y + 20f), 10f, 10f, p)
+            EmojiPdf.dibujar(canvas, if (terminado) "✅" else "📖", margen + 12f, y + 10f, 12f)
+            val estado = if (terminado) "terminado" else "en curso"
+            val pEstado = pinturaTexto(if (terminado) PaletaPdf.VERDE else PaletaPdf.MORADO, 9.5f, negrita = true)
+            canvas.drawText(estado, ancho - margen - 10f - pEstado.measureText(estado), y + 14f, pEstado)
+            textoAjustado(canvas, tituloVisible(s.titulo), margen + 24f, y + 14f, util - 110f, pinturaTexto(PaletaPdf.TINTA, 10.5f))
+            y += 24f
         }
         y += 14f
 
-        // Habilidades con barra de avance.
-        canvas.drawText("Sus cinco habilidades lectoras", margen, y, negrita); y += 20f
+        // Habilidades con color por nivel.
+        titulo(canvas, "🧠", "Sus cinco habilidades lectoras", y); y += 16f
         listOf("LIT", "INF", "VOC", "CRI", "ARG").forEach { codigo ->
             val h = alumno.habilidades.firstOrNull { it.codigo == codigo }
-            texto.color = tinta
-            canvas.drawText(NOMBRES[codigo] ?: codigo, margen, y, texto)
-            texto.color = suave
+            val (fondo, fuerte) = coloresNivelPdf(h?.nivel)
+            EmojiPdf.dibujar(canvas, EMOJIS[codigo] ?: "⭐", margen + 8f, y + 6f, 13f)
+            canvas.drawText(NOMBRES[codigo] ?: codigo, margen + 20f, y + 10f, pinturaTexto(PaletaPdf.TINTA, 11f, negrita = true))
             val etiqueta = nivelEnPalabras(h?.nivel)
-            canvas.drawText(etiqueta, ancho - margen - texto.measureText(etiqueta), y, texto)
-            y += 7f
-            relleno.color = android.graphics.Color.rgb(231, 225, 245)
-            canvas.drawRoundRect(RectF(margen, y, ancho - margen, y + 8f), 4f, 4f, relleno)
+            val pEtiqueta = pinturaTexto(fuerte, 9.5f, negrita = true)
+            val anchoEtiqueta = pEtiqueta.measureText(etiqueta) + 16f
+            p.color = fondo
+            canvas.drawRoundRect(RectF(ancho - margen - anchoEtiqueta, y - 1f, ancho - margen, y + 14f), 8f, 8f, p)
+            canvas.drawText(etiqueta, ancho - margen - anchoEtiqueta + 8f, y + 10f, pEtiqueta)
+            y += 18f
+            p.color = android.graphics.Color.rgb(237, 233, 247)
+            canvas.drawRoundRect(RectF(margen, y, ancho - margen, y + 8f), 4f, 4f, p)
             val valor = ((h?.valor ?: 0.0) / 100).coerceIn(0.0, 1.0).toFloat()
-            relleno.color = android.graphics.Color.rgb(43, 194, 122)
-            if (valor > 0f) canvas.drawRoundRect(RectF(margen, y, margen + util * valor, y + 8f), 4f, 4f, relleno)
-            y += 24f
+            p.color = fuerte
+            if (valor > 0f) canvas.drawRoundRect(RectF(margen, y, margen + util * valor, y + 8f), 4f, 4f, p)
+            y += 18f
         }
-        y += 6f
+        y += 8f
 
-        // Ideas para casa: las dos habilidades que más necesitan apoyo.
-        canvas.drawText("Ideas para acompañar en casa", margen, y, negrita); y += 18f
+        // Ideas para casa: las dos habilidades que más necesitan apoyo, en un recuadro amarillo.
         val reforzar = alumno.habilidades.sortedWith(compareByDescending<com.lectoaventura.domain.features.progreso.HabilidadLector> { it.aReforzar }
             .thenBy { it.valor }).map { it.codigo }.ifEmpty { listOf("LIT", "INF") }.take(2)
-        texto.color = tinta
-        reforzar.forEach { codigo ->
-            val idea = "• ${NOMBRES[codigo]}: ${IDEAS_EN_CASA[codigo].orEmpty()}"
-            val layout = android.text.StaticLayout.Builder.obtain(idea, 0, idea.length, texto, util.toInt()).setLineSpacing(2f, 1f).build()
-            canvas.save(); canvas.translate(margen, y - 10f); layout.draw(canvas); canvas.restore()
-            y += layout.height + 10f
+        val texto = pinturaTexto(PaletaPdf.TINTA, 10.5f)
+        val layouts = reforzar.map { codigo ->
+            val idea = "${NOMBRES[codigo]}: ${IDEAS_EN_CASA[codigo].orEmpty()}"
+            android.text.StaticLayout.Builder.obtain(idea, 0, idea.length, texto, (util - 44f).toInt()).setLineSpacing(2f, 1f).build()
+        }
+        val altoCaja = 34f + layouts.sumOf { it.height + 8 }
+        p.color = PaletaPdf.ORO_CLARO
+        canvas.drawRoundRect(RectF(margen, y, ancho - margen, y + altoCaja), 16f, 16f, p)
+        p.style = Paint.Style.STROKE; p.strokeWidth = 1.5f; p.color = PaletaPdf.ORO
+        canvas.drawRoundRect(RectF(margen, y, ancho - margen, y + altoCaja), 16f, 16f, p); p.style = Paint.Style.FILL
+        EmojiPdf.dibujar(canvas, "🏠", margen + 20f, y + 18f, 16f)
+        canvas.drawText("Ideas para acompañar en casa", margen + 34f, y + 22f, pinturaTexto(PaletaPdf.TINTA, 12.5f, negrita = true))
+        var yIdea = y + 32f
+        layouts.forEach { layout ->
+            EmojiPdf.dibujar(canvas, "💡", margen + 20f, yIdea + 7f, 11f)
+            canvas.save(); canvas.translate(margen + 34f, yIdea); layout.draw(canvas); canvas.restore()
+            yIdea += layout.height + 8f
         }
 
         // Pie: privacidad.
-        texto.color = suave; texto.textSize = 9f
-        canvas.drawText("Informe generado por la docente en LectoAventura. Solo incluye el alias del estudiante, sin datos personales.",
-            margen, page.info.pageHeight - margen, texto)
+        textoCentrado(canvas, "Informe preparado por la docente en LectoAventura. Solo incluye el alias del estudiante, sin datos personales.",
+            ancho / 2f, alto - margen + 6f, pinturaTexto(PaletaPdf.SUAVE, 8.5f))
+    }
+
+    /** Título de sección con su dibujito. */
+    private fun titulo(canvas: android.graphics.Canvas, emoji: String, texto: String, y: Float) {
+        EmojiPdf.dibujar(canvas, emoji, 32f + 8f, y - 4f, 14f)
+        canvas.drawText(texto, 32f + 20f, y, pinturaTexto(PaletaPdf.TINTA, 13f, negrita = true))
     }
 }
