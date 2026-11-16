@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 360" width="1040" height="720">
+  <defs>
+    <radialGradient id="aura" cx="50%" cy="58%" r="55%">
+      <stop offset="0" stop-color="#FFF4B8" stop-opacity=".95"/>
+      <stop offset=".45" stop-color="#FFD9F2" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#C9B6FF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="tapa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8A4DFF"/><stop offset="1" stop-color="#5420D6"/></linearGradient>
+    <linearGradient id="pagI" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#EFE8FF"/></linearGradient>
+    <linearGradient id="pagD" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#EFE8FF"/><stop offset="1" stop-color="#FFFFFF"/></linearGradient>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8FD3FF"/><stop offset="1" stop-color="#DDF3FF"/></linearGradient>
+    <linearGradient id="rayo" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#FFF6B0" stop-opacity=".9"/><stop offset="1" stop-color="#FFF6B0" stop-opacity="0"/></linearGradient>
+    <filter id="sombra" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="8" stdDeviation="8" flood-color="#3B1785" flood-opacity=".28"/></filter>
+    <filter id="brillo"><feGaussianBlur stdDeviation="2.2"/></filter>
+  </defs>
+  <!-- aura mágica -->
+  <ellipse cx="260" cy="210" rx="250" ry="150" fill="url(#aura)"/>
+  <!-- haz de luz que sale del libro -->
+  <path d="M200 236 L150 30 L370 30 L320 236 Z" fill="url(#rayo)"/>
+  <!-- espiral de magia -->
+  <path d="M262 230 C 220 190, 300 160, 250 120 S 300 70, 268 40" stroke="#FFFFFF" stroke-width="6" fill="none" stroke-linecap="round" opacity=".85"/>
+  <path d="M262 230 C 220 190, 300 160, 250 120 S 300 70, 268 40" stroke="#FFD447" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-dasharray="2 10"/>
+  <!-- libro -->
+  <g filter="url(#sombra)">
+    <path d="M40 222 Q150 196 260 230 Q370 196 480 222 L480 312 Q370 290 260 322 Q150 290 40 312 Z" fill="url(#tapa)"/>
+    <path d="M46 300 Q150 280 260 310 Q370 280 474 300" stroke="#FFD447" stroke-width="5" fill="none"/>
+    <!-- páginas -->
+    <path d="M64 212 Q160 186 256 220 L256 300 Q160 270 64 292 Z" fill="url(#pagI)"/>
+    <path d="M264 220 Q360 186 456 212 L456 292 Q360 270 264 300 Z" fill="url(#pagD)"/>
+    <path d="M60 218 Q160 192 256 226 M264 226 Q360 192 460 218" stroke="#D9CCFF" stroke-width="2" fill="none"/>
+    <line x1="260" y1="222" x2="260" y2="306" stroke="#C3B1F5" stroke-width="3"/>
+  </g>
+  <!-- página izquierda: dibujito de un paisaje -->
+  <clipPath id="marco"><path d="M84 214 Q156 196 236 222 L236 284 Q156 262 84 278 Z"/></clipPath>
+  <g clip-path="url(#marco)">
+    <rect x="80" y="190" width="160" height="100" fill="url(#cielo)"/>
+    <circle cx="206" cy="222" r="11" fill="#FFD447"/>
+    <path d="M80 270 Q130 238 170 262 T240 254 V300 H80 Z" fill="#69DB7C"/>
+    <path d="M80 282 Q140 262 200 280 T240 276 V300 H80 Z" fill="#40C057"/>
+    <circle cx="118" cy="248" r="12" fill="#2F9E44"/><rect x="115" y="252" width="6" height="14" fill="#8B5A35"/>
+  </g>
+  <!-- página derecha: renglones de colores -->
+  <g stroke-linecap="round" stroke-width="7">
+    <line x1="290" y1="232" x2="420" y2="214" stroke="#B197FC"/>
+    <line x1="290" y1="250" x2="430" y2="232" stroke="#FFA8C5"/>
+    <line x1="290" y1="268" x2="400" y2="252" stroke="#74C0FC"/>
+    <line x1="290" y1="286" x2="420" y2="270" stroke="#8CE99A"/>
+  </g>
+  <!-- cinta separadora -->
+  <path d="M300 300 L300 340 L310 330 L320 340 L320 296" fill="#FF6B6B"/>
+  <!-- esquinas doradas -->
+  <path d="M40 300 L40 312 L58 309 Z" fill="#FFD447"/><path d="M480 300 L480 312 L462 309 Z" fill="#FFD447"/>
+  <!-- estrellas y destellos que salen del libro -->
+  <g>
+    <path d="M260 22 l13 27 30 4 -22 21 6 30 -27 -14 -27 14 6 -30 -22 -21 30 -4 Z" fill="#FFD447" stroke="#F2A900" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M260 40 l6 13 14 2 -10 10 3 14 -13 -7 -13 7 3 -14 -10 -10 14 -2 Z" fill="#FFF3B0"/>
+    <path d="M150 70 l8 17 18 2 -13 13 3 18 -16 -9 -16 9 3 -18 -13 -13 18 -2 Z" fill="#FF8FB8" stroke="#E5486B" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M374 88 l8 17 18 2 -13 13 3 18 -16 -9 -16 9 3 -18 -13 -13 18 -2 Z" fill="#74C0FC" stroke="#1C7ED6" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M100 150 l5 11 12 1 -9 8 2 12 -10 -6 -10 6 2 -12 -9 -8 12 -1 Z" fill="#8CE99A" stroke="#2F9E44" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M430 160 l5 11 12 1 -9 8 2 12 -10 -6 -10 6 2 -12 -9 -8 12 -1 Z" fill="#B197FC" stroke="#7048E8" stroke-width="2" stroke-linejoin="round"/>
+  </g>
+  <g fill="#FFFFFF" filter="url(#brillo)">
+    <circle cx="196" cy="130" r="5"/><circle cx="330" cy="150" r="4"/><circle cx="220" cy="62" r="3.5"/><circle cx="314" cy="56" r="3"/><circle cx="458" cy="110" r="3.5"/><circle cx="64" cy="112" r="3"/>
+  </g>
+  <g fill="#FFD447">
+    <path d="M196 170 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3 Z"/><path d="M340 120 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3 Z"/>
+    <path d="M470 60 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3 Z"/><path d="M52 64 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3 Z"/>
+  </g>
+</svg>

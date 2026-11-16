@@ -37,14 +37,22 @@ private val ESTILOS = mapOf(
 
 @Composable
 fun PerfilLectorPanel(estado: EstadoProgreso, onActualizar: () -> Unit, onLeer: (String) -> Unit) {
-    Text("🌱 Mis habilidades lectoras", fontSize = 23.sp, fontWeight = FontWeight.Black, color = Tinta,
-        modifier = Modifier.semantics { heading() })
+    Row(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp))
+        .background(Brush.linearGradient(listOf(Color(0xFF2BC27A), Color(0xFF12A36B)))).padding(horizontal = 16.dp, vertical = 12.dp)
+        .semantics { heading() }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(50.dp).clip(CircleShape).background(Color.White.copy(alpha = .3f)), contentAlignment = Alignment.Center) {
+            Text("🌱", fontSize = 28.sp)
+        }
+        Column(Modifier.weight(1f)) {
+            Text("Mis habilidades lectoras", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black)
+            Text("Cada cuento las hace crecer", color = Color.White.copy(alpha = .92f), fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        }
+    }
     if (estado.cargando) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Morado)
     estado.error?.let { Text(it, color = MaterialTheme.colorScheme.error); TextButton(onClick = onActualizar) { Text("Volver a intentar") } }
     val perfil = estado.perfil ?: return
     if (perfil.pendientesRevision > 0)
         Text("📝 ${perfil.pendientesRevision} ideas esperan la revisión de tu docente.", color = Tinta, fontSize = 14.sp)
-    Text("Con cinco actividades de una habilidad descubrimos tu nivel. ¡Sigue leyendo!", color = Tinta.copy(alpha = .75f), fontSize = 14.sp)
     perfil.habilidades.forEach { skill ->
         val e = ESTILOS[skill.codigo] ?: EstiloHabilidad("⭐", Morado, Color(0xFFF1E6FF), "")
         Column(Modifier.fillMaxWidth().shadow(3.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
@@ -70,8 +78,7 @@ fun PerfilLectorPanel(estado: EstadoProgreso, onActualizar: () -> Unit, onLeer: 
             if (skill.aReforzar) Text("💪 Practiquemos un poco más esta habilidad.", color = Color(0xFFB45F00), fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
     }
-    Text("✨ Te recomendamos leer", fontSize = 21.sp, fontWeight = FontWeight.Black, color = Tinta, modifier = Modifier.semantics { heading() })
-    Text("Cuentos que ya puedes abrir, elegidos para practicar lo que más necesitas.", color = Tinta.copy(alpha = .75f), fontSize = 14.sp)
+    Text("✨ Elegido para tu nivel", fontSize = 21.sp, fontWeight = FontWeight.Black, color = Tinta, modifier = Modifier.semantics { heading() })
     if (perfil.recomendaciones.isEmpty()) Text("Explora tus mundos para encontrar tu próxima aventura.", color = Tinta)
     perfil.recomendaciones.forEach { recommendation ->
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))

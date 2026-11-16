@@ -95,15 +95,21 @@ fun BibliotecaScreen(
                         Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(tituloVisible(cuento.titulo), color = LibraryInk, fontSize = 20.sp, lineHeight = 24.sp, fontWeight = FontWeight.Black,
                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    cuento.valor?.let { Text("💛 ${cuento.valorEmoji.orEmpty()} $it", color = Color(0xFFB8304F), fontSize = 14.sp, fontWeight = FontWeight.Black,
-                                        maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                    Text("Reto " + "★".repeat(cuento.dificultad.coerceIn(1, 5)) + "☆".repeat(5 - cuento.dificultad.coerceIn(1, 5)),
-                                        color = Color(0xFFE0A100), fontSize = 15.sp, fontWeight = FontWeight.Black)
+                            // Dos fichas alineadas: el valor que enseña y el nivel de reto en estrellas.
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                cuento.valor?.let {
+                                    Text("💛 ${cuento.valorEmoji.orEmpty()} $it", color = Color(0xFFB8304F), fontSize = 13.sp, fontWeight = FontWeight.Black,
+                                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false).clip(CircleShape).background(Color(0xFFFFE6EC)).padding(horizontal = 10.dp, vertical = 6.dp))
                                 }
-                                BotonJuego(onClick = { onAbrir(cuento) }, alto = 44.dp, tamanoTexto = 16) { Text("📖 ¡A leer!") }
+                                val nivel = cuento.dificultad.coerceIn(1, 5)
+                                Row(Modifier.clip(CircleShape).background(Color(0xFFFFF4CC)).padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Reto", color = Color(0xFF9A6700), fontSize = 13.sp, lineHeight = 14.sp, fontWeight = FontWeight.Black)
+                                    com.lectoaventura.presentation.components.Estrellas(nivel, tamano = 15.dp)
+                                }
                             }
+                            BotonJuego(onClick = { onAbrir(cuento) }, modifier = Modifier.fillMaxWidth(), alto = 46.dp, tamanoTexto = 17) { Text("📖 ¡A leer!") }
                         }
                     }
                 }

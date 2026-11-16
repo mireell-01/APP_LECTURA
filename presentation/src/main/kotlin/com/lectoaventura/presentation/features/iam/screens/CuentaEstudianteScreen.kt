@@ -75,14 +75,18 @@ fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String,
         if (!estado.cargando) { if (recuperar) { recuperar = false; error = null; onLimpiar() } else cambiarFormulario() }
     }
     Surface(Modifier.fillMaxSize(), color = Paper) {
-        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
+        // Todo ocupa la pantalla: cabecera arriba, el formulario al centro y un pie abajo (sin espacio vacío al final).
+        BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+        val altoPantalla = maxHeight
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = altoPantalla),
+            verticalArrangement = Arrangement.SpaceBetween) {
             // Cabecera compacta: búho al lado del nombre para que todo entre en la pantalla sin bajar.
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF7080FF), Color(0xFF4C22EF), Color(0xFF8353FF))))
-                .statusBarsPadding().padding(horizontal = 20.dp, vertical = 14.dp),
+                .statusBarsPadding().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 26.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Image(painterResource(R.drawable.ilu_hero_buho), contentDescription = "Búho lector de LectoAventura",
-                    modifier = Modifier.size(width = 104.dp, height = 92.dp))
+                    modifier = Modifier.size(width = 118.dp, height = 104.dp))
                 Column(Modifier.weight(1f)) {
                     Text("LectoAventura", color = Color.White, fontSize = 27.sp, fontWeight = FontWeight.Black)
                     Text(if (registro) "¡Crea tu cuenta de lector!" else if (recuperar) "Recuperemos tu acceso" else "¿Quién va a leer hoy?",
@@ -164,6 +168,8 @@ fun CuentaEstudianteScreen(estado: EstadoEstudiante, onAcceder: (String, String,
                     Text("‹ Volver para entrar", color = Violet, fontWeight = FontWeight.Bold)
                 }
             }
+            PieAcceso("📚 Cada cuento es una nueva aventura")
+        }
         }
     }
 }

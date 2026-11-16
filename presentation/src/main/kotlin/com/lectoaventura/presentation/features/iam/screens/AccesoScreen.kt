@@ -1,5 +1,11 @@
 package com.lectoaventura.presentation.features.iam.screens
 
+import com.lectoaventura.presentation.R
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.Image
 import com.lectoaventura.presentation.components.BotonVerClave
 import com.lectoaventura.presentation.components.transformacionClave
 import androidx.compose.foundation.layout.*
@@ -54,17 +60,34 @@ fun AccesoScreen(
         }
     }
     Surface(Modifier.fillMaxSize(), color = Color(0xFFF0EEFF)) {
-        Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState())) {
-            // Cabecera compacta, igual que la del estudiante.
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 30.dp, bottomEnd = 30.dp))
+        // Todo ocupa la pantalla: cabecera arriba, el formulario al centro y un pie abajo (sin espacio vacío al final).
+        BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
+        val altoPantalla = maxHeight
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = altoPantalla),
+            verticalArrangement = Arrangement.SpaceBetween) {
+            // Cabecera amplia como la del estudiante: botón para volver, búho con la manzana y el título grande.
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF7080FF), Color(0xFF4C22EF), Color(0xFF8353FF))))
-                .statusBarsPadding().padding(horizontal = 12.dp, vertical = 14.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                IconButton(onClick = onVolver, enabled = !estado.cargando) { Text("‹", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black) }
-                Text(if (tipo == "DOCENTE") "🍎" else "👪", fontSize = 40.sp)
-                Column(Modifier.weight(1f)) {
-                    Text(if (tipo == "DOCENTE") "Acceso docente" else "Acceso familiar", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                    Text("Acompaña a tus lectores", color = Color(0xFFFFD447), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                .statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 26.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("‹ Volver", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Black,
+                    modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = .18f))
+                        .clickable(enabled = !estado.cargando, role = Role.Button, onClick = onVolver)
+                        .padding(horizontal = 14.dp, vertical = 7.dp))
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box {
+                        Image(painterResource(R.drawable.ilu_hero_buho), contentDescription = "Búho lector de LectoAventura",
+                            modifier = Modifier.size(width = 118.dp, height = 104.dp))
+                        Box(Modifier.align(Alignment.BottomEnd).size(40.dp).clip(CircleShape).background(Color.White),
+                            contentAlignment = Alignment.Center) { Text(if (tipo == "DOCENTE") "🍎" else "👪", fontSize = 22.sp) }
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(if (tipo == "DOCENTE") "Acceso docente" else "Acceso familiar", color = Color.White, fontSize = 28.sp,
+                            lineHeight = 31.sp, fontWeight = FontWeight.Black)
+                        Text("Acompaña a tus lectores", color = Color(0xFFFFD447), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("🔒 Cuenta verificada por tu colegio", color = Color.White.copy(alpha = .9f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clip(CircleShape).background(Color.White.copy(alpha = .16f)).padding(horizontal = 10.dp, vertical = 4.dp))
+                    }
                 }
             }
             Column(Modifier.fillMaxWidth().widthIn(max = 560.dp).padding(horizontal = 18.dp, vertical = 16.dp),
@@ -137,6 +160,8 @@ fun AccesoScreen(
                     TextButton(onClick = { onFormulario(FormularioIam.RESTABLECER) }, enabled = !estado.cargando, modifier = Modifier.fillMaxWidth()) { Text("🔐 Ya tengo un código de recuperación") }
                 }
             }
+            PieAcceso("🍎 Acompaña a tus lectores a crecer")
+        }
         }
     }
 }

@@ -185,8 +185,7 @@ private val VALORES_DEL_DIA = listOf(
 /** «Valor del día»: un valor distinto cada día para conversar en casa y en el aula. */
 @Composable
 internal fun TarjetaValorDelDia() {
-    val dia = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
-    val (emoji, nombre, frase) = VALORES_DEL_DIA[dia % VALORES_DEL_DIA.size]
+    val (emoji, nombre, frase) = valorDelDia()
     Row(Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp))
         .background(Brush.horizontalGradient(listOf(Color(0xFFFFF0F4), Color(0xFFFFF8E8))))
         .border(2.dp, Color(0xFFFFC2D1), RoundedCornerShape(26.dp)).padding(14.dp)
@@ -326,12 +325,11 @@ internal fun TarjetaNivel(p: PasaporteLector) {
 @Composable
 internal fun CuadrosLogros(p: PasaporteLector) {
     val datos = listOf(
-        Triple("🔥", "Racha actual", "${p.diasRacha} ${if (p.diasRacha == 1) "día" else "días"}") to listOf(Color(0xFFFF8A3D), Color(0xFFFFB86B)),
         Triple("🗺️", "Mundos completados", "${p.mundosCompletados.size} de 5") to listOf(Color(0xFF12A36B), Color(0xFF55D6A0)),
         Triple("🏅", "Insignias", "${p.insignias.size}") to listOf(Color(0xFFE5486B), Color(0xFFFF8FA8)),
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf(datos.take(1), datos.drop(1)).forEach { fila ->
+        listOf(datos).forEach { fila ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 fila.forEach { (dato, colores) ->
                     val (emoji, titulo, valor) = dato
@@ -402,39 +400,111 @@ internal fun TarjetaAviso(titulo: String, texto: String, contenido: @Composable 
  */
 @Composable
 internal fun TablaLiga(liga: LigaAula) {
-    Column(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(26.dp)).clip(RoundedCornerShape(26.dp))
-        .background(Color.White).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("🏆 Liga de mi aula", color = Tinta, fontSize = 21.sp, fontWeight = FontWeight.Black)
-        if (!liga.enAula) {
-            Text("Cuando tu docente te matricule en un aula, aquí verás en qué puesto vas junto a tus compañeros.",
-                color = Suave, fontSize = 14.sp, lineHeight = 19.sp)
-            return@Column
-        }
-        Text("${liga.aula ?: "Mi aula"} · puntos de esta semana · empieza de nuevo cada lunes", color = Suave, fontSize = 13.sp)
-        val yo = liga.participantes.firstOrNull { it.soyYo }
-        if (yo != null) Text(if (yo.posicion == 1) "¡Vas en el primer puesto! 🎉" else "Vas en el puesto ${yo.posicion}. ¡Lee un cuento para subir!",
-            color = Morado, fontSize = 15.sp, fontWeight = FontWeight.Black)
-        liga.participantes.forEach { puesto ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                .background(if (puesto.soyYo) Color(0xFFF1EAFF) else Color(0xFFFAF8FF))
-                .border(if (puesto.soyYo) 2.dp else 0.dp, if (puesto.soyYo) Morado else Color.Transparent, RoundedCornerShape(18.dp))
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-                .semantics { contentDescription = "Puesto ${puesto.posicion}, ${if (puesto.soyYo) "tú" else puesto.alias}, ${puesto.puntos} puntos" },
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
-                    when (puesto.posicion) {
-                        1 -> Text("🥇", fontSize = 26.sp); 2 -> Text("🥈", fontSize = 26.sp); 3 -> Text("🥉", fontSize = 26.sp)
-                        else -> Text("${puesto.posicion}", color = Suave, fontSize = 18.sp, fontWeight = FontWeight.Black)
-                    }
-                }
-                Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White).border(2.dp, Borde, CircleShape),
-                    contentAlignment = Alignment.Center) { Text(avatarEstudiante(puesto.avatarCodigo), fontSize = 22.sp) }
-                Text(if (puesto.soyYo) "Tú · ${puesto.alias}" else puesto.alias, color = Tinta, fontSize = 16.sp,
-                    fontWeight = if (puesto.soyYo) FontWeight.Black else FontWeight.Bold, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                Text("⭐ ${puesto.puntos}", color = Tinta, fontSize = 16.sp, fontWeight = FontWeight.Black)
+    Column(Modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(28.dp)).clip(RoundedCornerShape(28.dp)).background(Color.White)) {
+        // Cabecera de color con el trofeo: el título como una insignia.
+        Row(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFFFFC93C), Color(0xFFFF8A3D))))
+            .padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = .3f)), contentAlignment = Alignment.Center) {
+                Text("🏆", fontSize = 32.sp, modifier = Modifier.flotando(altura = 5f))
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Liga de mi aula", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                Text(if (liga.enAula) "Esta semana · ${liga.aula ?: "mi aula"}" else "Únete a tu aula para competir",
+                    color = Color.White.copy(alpha = .92f), fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        if (!liga.enAula) {
+            Text("👋 Cuando estés en un aula, aquí competirás con tus compañeros.", color = Suave, fontSize = 14.sp,
+                modifier = Modifier.padding(16.dp))
+            return@Column
+        }
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val lista = liga.participantes.sortedBy { it.posicion }
+            val yo = lista.firstOrNull { it.soyYo }
+            // Mensaje que anima: cuánto falta para pasar al de arriba.
+            if (yo != null) {
+                val arriba = lista.lastOrNull { it.posicion < yo.posicion }
+                val (emoji, texto) = when {
+                    yo.posicion == 1 -> "👑" to "¡Eres el campeón de la semana! Sigue leyendo para mantener tu corona."
+                    arriba != null -> "🚀" to "¡Vas ${yo.posicion}.º! Te faltan ${(arriba.puntos - yo.puntos + 1).coerceAtLeast(1)} ⭐ para pasar a ${arriba.alias}."
+                    else -> "🚀" to "¡Lee un cuento y sube en la liga!"
+                }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFFF1EAFF))
+                    .border(2.dp, Morado, RoundedCornerShape(20.dp)).padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(emoji, fontSize = 30.sp, modifier = Modifier.flotando(altura = 4f))
+                    Text(texto, color = Tinta, fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                }
+            }
+            // Podio de los tres primeros: 2.º a la izquierda, 1.º al centro y más alto, 3.º a la derecha.
+            val podio = lista.take(3)
+            if (podio.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom) {
+                listOf(1, 0, 2).forEach { k ->
+                    val puesto = podio.getOrNull(k)
+                    Box(Modifier.weight(1f)) { if (puesto != null) EscalonPodio(puesto, k) }
+                }
+            }
+            // Del 4.º en adelante, filas cortas.
+            lista.drop(3).forEach { puesto ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(if (puesto.soyYo) Color(0xFFF1EAFF) else Color(0xFFFAF8FF))
+                    .border(if (puesto.soyYo) 2.dp else 0.dp, if (puesto.soyYo) Morado else Color.Transparent, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                    .semantics { contentDescription = "Puesto ${puesto.posicion}, ${if (puesto.soyYo) "tú" else puesto.alias}, ${puesto.puntos} puntos" },
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("${puesto.posicion}", color = Suave, fontSize = 17.sp, fontWeight = FontWeight.Black, modifier = Modifier.width(24.dp))
+                    Text(avatarEstudiante(puesto.avatarCodigo), fontSize = 22.sp)
+                    Text(if (puesto.soyYo) "Tú" else puesto.alias, color = Tinta, fontSize = 15.sp, fontWeight = FontWeight.Black,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("⭐ ${puesto.puntos}", color = Tinta, fontSize = 15.sp, fontWeight = FontWeight.Black)
+                }
+            }
+        }
+    }
+}
+
+/** Un escalón del podio: medalla, avatar, nombre, puntos y el bloque de color con su altura. */
+@Composable
+private fun EscalonPodio(puesto: com.lectoaventura.domain.features.progreso.PuestoLiga, indice: Int) {
+    val (medalla, color, alto) = when (indice) {
+        0 -> Triple("🥇", Color(0xFFFFC93C), 86.dp)
+        1 -> Triple("🥈", Color(0xFFC9D1E0), 64.dp)
+        else -> Triple("🥉", Color(0xFFF2A46F), 48.dp)
+    }
+    Column(Modifier.fillMaxWidth().semantics { contentDescription = "Puesto ${puesto.posicion}, ${if (puesto.soyYo) "tú" else puesto.alias}, ${puesto.puntos} puntos" },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(if (indice == 0) 58.dp else 48.dp).clip(CircleShape).background(Color.White)
+            .border(3.dp, if (puesto.soyYo) Morado else color, CircleShape), contentAlignment = Alignment.Center) {
+            Text(avatarEstudiante(puesto.avatarCodigo), fontSize = if (indice == 0) 30.sp else 24.sp,
+                modifier = if (indice == 0) Modifier.flotando(altura = 3f) else Modifier)
+        }
+        Text(if (puesto.soyYo) "Tú" else puesto.alias, color = Tinta, fontSize = 13.sp, fontWeight = FontWeight.Black, maxLines = 1,
+            overflow = TextOverflow.Ellipsis)
+        Column(Modifier.fillMaxWidth().height(alto).clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
+            .background(Brush.verticalGradient(listOf(color, color.copy(alpha = .75f)))),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(medalla, fontSize = 22.sp)
+            Text("⭐ ${puesto.puntos}", color = Tinta, fontSize = 13.sp, fontWeight = FontWeight.Black)
+        }
+    }
+}
+
+/** «Misión de hoy»: una franja delgada con lo más importante del día. */
+@Composable
+internal fun MisionHoy(emoji: String, etiqueta: String, titulo: String, colores: List<Color>, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
+        .background(Brush.horizontalGradient(colores)).clickable(role = Role.Button, onClick = onClick)
+        .padding(horizontal = 12.dp, vertical = 10.dp).semantics { contentDescription = "$etiqueta: $titulo" },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(42.dp).clip(CircleShape).background(Color.White.copy(alpha = .25f)), contentAlignment = Alignment.Center) {
+            Text(emoji, fontSize = 22.sp)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(etiqueta, color = Color.White.copy(alpha = .95f), fontSize = 12.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(titulo, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text("›", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Black)
     }
 }
 
@@ -538,3 +608,59 @@ internal fun TarjetaParaTuNivel(titulo: String, motivo: String, onLeer: () -> Un
         }
     }
 }
+
+/** Una idea sencilla para practicar cada valor hoy (mismo orden que VALORES_DEL_DIA). */
+private val PRACTICA_DEL_DIA = listOf(
+    "Juega o conversa con alguien que esté solo en el recreo.",
+    "Ordena tus útiles sin que nadie te lo pida.",
+    "Ayuda a un compañero que tenga una dificultad.",
+    "Si te equivocas, dilo con calma y busca arreglarlo.",
+    "Escucha a alguien hasta que termine de hablar.",
+    "Vuelve a intentar algo que ayer te costó.",
+    "Apaga la luz y cierra el caño cuando no los uses.",
+    "Espera tu turno sin interrumpir.",
+    "Di «gracias» a tres personas hoy.",
+    "Pregunta algo nuevo que quieras saber.",
+)
+
+/** «💛 Valor del día»: franja delgada; al tocarla muestra la frase y una idea para practicarlo hoy. */
+@Composable
+internal fun TarjetaValorHoy() {
+    val (emoji, nombre, frase) = valorDelDia()
+    val dia = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+    val practica = PRACTICA_DEL_DIA[dia % PRACTICA_DEL_DIA.size]
+    var abierta by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
+        .background(Brush.horizontalGradient(listOf(Color(0xFFFF8FB8), Color(0xFFE5486B))))
+        .clickable(role = Role.Button) { abierta = !abierta }.padding(horizontal = 12.dp, vertical = 10.dp)
+        .semantics { contentDescription = "Valor del día: $nombre. $frase. Hoy intenta: $practica" },
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Box(Modifier.size(42.dp).clip(CircleShape).background(Color.White.copy(alpha = .25f)), contentAlignment = Alignment.Center) {
+                Text(emoji, fontSize = 22.sp, modifier = Modifier.flotando(altura = 3f))
+            }
+            Column(Modifier.weight(1f)) {
+                Text("💛 Valor del día", color = Color.White.copy(alpha = .95f), fontSize = 12.sp, fontWeight = FontWeight.Black)
+                Text(nombre, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(if (abierta) "▲" else "▼", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Black)
+        }
+        if (abierta) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White).padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("«$frase»", color = Tinta, fontSize = 16.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+            Text("💪 Hoy intenta: $practica", color = Color(0xFFB8304F), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Black)
+        }
+    }
+}
+
+/** Valor que toca hoy: cambia cada día. */
+internal fun valorDelDia(): Triple<String, String, String> {
+    val dia = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR)
+    return VALORES_DEL_DIA[dia % VALORES_DEL_DIA.size]
+}
+
+/** «lunes 20» a partir de la fecha límite; vacío si no se entiende. */
+internal fun diaSemana(fechaIso: String): String = runCatching {
+    java.time.Instant.parse(fechaIso).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        .format(java.time.format.DateTimeFormatter.ofPattern("EEEE d", java.util.Locale("es", "PE")))
+}.getOrDefault("")
