@@ -1,5 +1,8 @@
 package com.lectoaventura.presentation.features.inicio.screens
 
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.layout.layout
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -58,7 +61,7 @@ private val OroCamino = Color(0xFFFFD447)
 @Composable
 internal fun CabeceraInicio(
     nombre: String, avatarCodigo: String?, diasRacha: Int, cuentosLeidos: Int, puntos: Int,
-    onPerfil: () -> Unit, onRacha: () -> Unit,
+    onPerfil: () -> Unit, onRacha: () -> Unit, valorHoy: String? = null,
 ) {
     Column(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(bottomStart = 36.dp, bottomEnd = 36.dp)).background(FondoMorado)) {
@@ -82,7 +85,7 @@ internal fun CabeceraInicio(
             }
         }
         // Barra blanca sobre el borde del encabezado: racha, cuentos leídos y puntos, como en las apps de idiomas.
-        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).offset(y = (-34).dp)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp).subir(34.dp)
             .shadow(8.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(Color.White)
             .padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             DatoInicio("🔥", "$diasRacha", if (diasRacha == 1) "día de racha" else "días de racha", Modifier.weight(1f)
@@ -151,7 +154,7 @@ internal fun RecorridoMundos(
     Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFFF0EEFF), Color(0xFFEAF8F1),
         Color(0xFFFFF3E4), Color(0xFFFDEBF1), Color(0xFFE9F3FF)))), contentAlignment = Alignment.TopCenter) {
     Canvas(Modifier.matchParentSize()) { decorarFondo() }
-    Column(Modifier.fillMaxWidth().widthIn(max = 620.dp).padding(horizontal = 16.dp).padding(top = 18.dp),
+    Column(Modifier.fillMaxWidth().widthIn(max = 620.dp).padding(horizontal = 16.dp).padding(top = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         if (unidades.isEmpty()) {
             Text(if (cargando) "Preparando tus mundos…" else "Aún no hay mundos disponibles.", color = TintaCamino.copy(alpha = .7f),
@@ -256,9 +259,18 @@ private fun FranjaMundo(unidad: UnidadCamino, colores: Pair<Color, Color>, onCli
                 else -> "📖 ${unidad.leidos} de ${unidad.paradas.size} cuentos"
             }, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
-        Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = .22f)),
-            contentAlignment = Alignment.Center) {
-            Text(if (unidad.abierto) "📘" else "🔒", fontSize = 22.sp)
+        // La ilustración del mundo (brújula, lupa, telescopio, idea, corona) en un marco blanco; cerrado, con candado.
+        Box(Modifier.size(64.dp)) {
+            Box(Modifier.matchParentSize().shadow(4.dp, RoundedCornerShape(18.dp)).clip(RoundedCornerShape(18.dp)).background(Color.White)
+                .border(3.dp, Color.White, RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                Image(painterResource(ARTE_MUNDO[(unidad.orden - 1).mod(ARTE_MUNDO.size)]), contentDescription = null,
+                    contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(15.dp)),
+                    colorFilter = if (unidad.abierto) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }))
+            }
+            if (!unidad.abierto) Box(Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 6.dp).size(26.dp).clip(CircleShape)
+                .background(Color(0xFF6E6A85)), contentAlignment = Alignment.Center) { Text("🔒", fontSize = 13.sp) }
+            else if (unidad.completado) Box(Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 6.dp).size(26.dp).clip(CircleShape)
+                .background(Color(0xFFFFD447)), contentAlignment = Alignment.Center) { Text("⭐", fontSize = 13.sp) }
         }
     }
 }
@@ -340,3 +352,21 @@ private fun EstrellaBlanca(tamano: Dp) {
         drawPath(estrella, Color.White)
     }
 }
+
+/**
+ * Sube el elemento sobre lo que está arriba (como la barra blanca sobre el encabezado) sin dejar un hueco abajo:
+ * `offset` solo lo dibuja más arriba, pero conserva su espacio original.
+ */
+internal fun Modifier.subir(cuanto: androidx.compose.ui.unit.Dp): Modifier = this.then(
+    androidx.compose.ui.Modifier.layout { medible, limites ->
+        val p = medible.measure(limites)
+        val px = cuanto.roundToPx()
+        layout(p.width, (p.height - px).coerceAtLeast(0)) { p.place(0, -px) }
+    })
+
+/** Ilustración de cada mundo, en orden. */
+private val ARTE_MUNDO = listOf(
+    com.lectoaventura.presentation.R.drawable.ilu_mundo_1, com.lectoaventura.presentation.R.drawable.ilu_mundo_2,
+    com.lectoaventura.presentation.R.drawable.ilu_mundo_3, com.lectoaventura.presentation.R.drawable.ilu_mundo_4,
+    com.lectoaventura.presentation.R.drawable.ilu_mundo_5,
+)

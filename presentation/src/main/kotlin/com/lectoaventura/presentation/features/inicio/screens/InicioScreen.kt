@@ -160,25 +160,30 @@ fun InicioScreen(
                             cuentosLeidos = datos?.lecturasCompletadas ?: progreso.perfil?.lecturasCompletadas ?: 0,
                             puntos = datos?.puntos ?: 0, onPerfil = { tab = 3 }, onRacha = { tab = 2 })
                         // El reto del día va primero, justo debajo del encabezado.
-                        Column(Modifier.fillMaxWidth().widthIn(max = 620.dp).padding(horizontal = 14.dp).offset(y = (-18).dp),
+                        // Mismo espacio entre todo: barra de racha, franjas del día y el camino de los mundos.
+                        Column(Modifier.fillMaxWidth().widthIn(max = 620.dp).padding(horizontal = 14.dp).padding(top = 14.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             if (diagnosticoPausado) TarjetaAviso("Tu reto quedó guardado", "Puedes continuar el diagnóstico cuando estés listo.") {
                                 MagicButton("Continuar diagnóstico  ➜", onClick = onReanudarDiagnostico)
                             }
-                            // Lo que pidió la docente va primero: su mensaje y sus tareas.
+                            // El mensaje de la docente, si hay uno nuevo (se cierra con «Gracias»).
                             pasaporte.mensajeDocente?.let { TarjetaMensajeProfe(it.texto) { onMensajeLeido(it.id) } }
-                            if (pasaporte.tareas.isNotEmpty()) TarjetaTareasProfe(pasaporte.tareas,
-                                onCuento = onAbrirCuento, onMision = { tab = 1 })
-                            // Tras la prueba inicial, el cuento elegido para su nivel (practica su habilidad más baja).
-                            progreso.perfil?.recomendaciones?.let { recs ->
-                                (recs.firstOrNull { it.motivo.startsWith("Practica") } ?: recs.firstOrNull())?.let { r ->
-                                    TarjetaParaTuNivel(tituloVisible(r.titulo), r.motivo) { onAbrirCuento(r.versionId) }
+                            // Así el camino de los mundos queda como protagonista de la pantalla.
+                            val pendiente = pasaporte.tareas.firstOrNull { !it.completada }
+                            val retoHecho = reto.reto?.estado == "COMPLETADO"
+                            // Franjas delgadas solo para lo pendiente: la tarea de la docente y el reto del día.
+                            run {
+                                if (pendiente != null) MisionHoy("📋", "Tarea de tu profe · hasta el ${diaSemana(pendiente.fechaLimite)}",
+                                    tituloVisible(pendiente.titulo.removePrefix("Misión · ")), listOf(Color(0xFF4DABF7), Color(0xFF1C7ED6))) {
+                                    pendiente.versionId?.let(onAbrirCuento) ?: run { tab = 1 }
                                 }
+                                if (!retoHecho) MisionHoy("🎯", "Reto del día · +15⭐", reto.reto?.titulo?.let(::tituloVisible) ?: "Una pregunta corta para practicar",
+                                    listOf(Color(0xFFFFA63D), Color(0xFFFF7A45))) { verReto = true }
+                                // El valor del día siempre está: delgado, se abre al tocarlo.
+                                TarjetaValorHoy()
                             }
-                            TarjetaRetoInicio(reto.reto?.titulo?.let(::tituloVisible), reto.reto?.estado == "COMPLETADO") { verReto = true }
-                            TarjetaValorDelDia()
                         }
-                        Box(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp), contentAlignment = Alignment.TopCenter) {
+                        Box(Modifier.fillMaxWidth().padding(bottom = 8.dp), contentAlignment = Alignment.TopCenter) {
                             RecorridoMundos(unidadesRecorrido(aventura, mapaAventura), cargando = cargandoAventura,
                                 onCuento = onAbrirCuento, onMundo = { tab = 1; mundoAbiertoId = it }, onPremios = { tab = 2 })
                         }
@@ -402,8 +407,8 @@ private fun PasaportePanel(estado: EstadoPasaporte, avatarCodigo: String?, actua
 @Composable
 private fun PasaporteResumen(pasaporte: PasaporteLector, liga: LigaAula?, error: String?, cargando: Boolean) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        TarjetaNivel(pasaporte)
         liga?.let { TablaLiga(it) }
+        TarjetaNivel(pasaporte)
         CuadrosLogros(pasaporte)
         pasaporte.insignias.forEach { Text("🏅 ${it.nombre}: ${it.descripcion}", color = Ink, fontSize = 14.sp) }
         error?.let { Text(it, color = Muted, fontSize = 12.sp) }

@@ -1,6 +1,6 @@
 # Guía para explicar LectoAventura
 
-Para la exposición del 11/11/2026. La presentación tiene 19 diapositivas, y cada una trae en sus notas de orador lo que conviene decir. Esta guía añade el orden y los tiempos, la demostración paso a paso, las preguntas probables del profesor con respuestas y un plan B por si algo falla.
+La presentación tiene 21 diapositivas (https://claude.ai/artifact/NLZMHiakiqdiSQ9TG5RWLp), y cada una trae en sus notas de orador lo que conviene decir. Esta guía añade el orden y los tiempos, la demostración paso a paso, las preguntas probables del profesor con respuestas y un plan B por si algo falla.
 
 ## 1. Antes de empezar (15 minutos antes)
 
@@ -14,12 +14,14 @@ Para la exposición del 11/11/2026. La presentación tiene 19 diapositivas, y ca
 
 | Parte | Diapositivas | Tiempo |
 | --- | --- | --- |
-| Problema, propuesta y formas de entrar | 1 a 5 | 3 min |
-| Cómo está construida | 6 y 7 | 2 min |
-| Experiencia del estudiante y después del mundo 5 | 8 a 13 | 4 min |
-| Docente, seguridad y calidad | 14 a 16 | 2 min |
-| Experiencia infantil y límites | 17 y 18 | 1 min |
-| Demostración y preguntas | 19 | 3 min o más |
+| Problema y propuesta | 1 a 3 | 2 min |
+| Usuarios y cómo entra cada niño | 4 y 5 | 1 min |
+| Se adapta al niño: prueba inicial, Inicio, mundos y lectura | 6 a 9 | 3 min |
+| Valores, ilustraciones y progreso con la liga | 10 a 12 | 2 min |
+| Panel docente y asistente | 13 y 14 | 2 min |
+| Arquitectura, módulos, seguridad y calidad | 15 a 18 | 2 min |
+| Después del mundo 5 y próximos pasos | 19 y 20 | 1 min |
+| Demostración y preguntas | 21 | 3 min o más |
 
 ## 3. La idea en una frase (apréndetela)
 
@@ -161,7 +163,7 @@ Solo dentro de su aula, en la «🏆 Liga de mi aula» de Progreso: los compañe
 - **«No se pudo conectar»:** revisa el cable, vuelve a ejecutar `INICIAR_LECTURA.ps1` y toca «Reintentar».
 - **No se escucha la voz:** el celular necesita la voz en español instalada. Sigue con la demo y explica la función.
 - **El dictado no aparece:** el celular necesita el servicio de voz de Google. Escribe la respuesta.
-- **La app falla del todo:** sigue con las diapositivas 8 a 17, que muestran todo el recorrido. Habla con calma: lo importante es explicar cómo funciona.
+- **La app falla del todo:** sigue con las diapositivas 6 a 14, que muestran todo el recorrido. Habla con calma: lo importante es explicar cómo funciona.
 
 ## 8. Recomendaciones finales
 
