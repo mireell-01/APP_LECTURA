@@ -162,35 +162,11 @@ internal fun RecorridoMundos(
             return@Column
         }
         unidades.forEach { unidad ->
-            // Mundos impares serpentean a la derecha (ilustración a la izquierda); pares, al revés.
-            val lado = if (unidad.orden % 2 == 1) 1 else -1
-            var posicion = 0
             val colores = if (unidad.abierto) COLORES_MUNDO[(unidad.orden - 1).mod(COLORES_MUNDO.size)] else GrisCerrado
             FranjaMundo(unidad, colores) { onMundo(unidad.mundoId) }
-            Spacer(Modifier.height(28.dp))
-            // La ilustración del mundo acompaña al sendero por el lado contrario al zigzag; un panel tenue
-            // del color del mundo agrupa sus cuentos.
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(colores.first.copy(alpha = .08f))
-                .border(2.dp, colores.first.copy(alpha = .14f), RoundedCornerShape(32.dp)).padding(vertical = 18.dp, horizontal = 8.dp)) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    unidad.paradas.forEach { parada ->
-                        val desplazamiento = (ZIGZAG[posicion % ZIGZAG.size] * lado).dp
-                        posicion++
-                        Box(Modifier.offset(x = desplazamiento).then(if (parada.actual) Modifier.bringIntoViewRequester(traerActual) else Modifier)) {
-                            BotonCuento(parada, unidad.abierto, colores) {
-                                if (unidad.abierto) onCuento(parada.versionId) else onMundo(unidad.mundoId)
-                            }
-                        }
-                        Spacer(Modifier.height(if (parada.actual) 26.dp else 20.dp))
-                    }
-                    val desplazamiento = (ZIGZAG[posicion % ZIGZAG.size] * lado).dp
-                    posicion++
-                    Box(Modifier.offset(x = desplazamiento)) { CofreMundo(unidad, onPremios) }
-                }
-                Image(painterResource(ilustracionMundo(unidad.orden)), contentDescription = null,
-                    modifier = Modifier.align(if (unidad.orden % 2 == 1) Alignment.CenterStart else Alignment.CenterEnd)
-                        .size(96.dp).clip(RoundedCornerShape(28.dp)).alpha(if (unidad.abierto) 1f else .45f))
-            }
+            Spacer(Modifier.height(16.dp))
+            // El río de los cuentos: cascada, piedras en el agua, la exploradora en su barquito y el estanque con el cofre.
+            PanelRio(unidad, traerActual, onCuento, onMundo) { CofreMundo(unidad, onPremios) }
             Spacer(Modifier.height(36.dp))
         }
         Text("🏆 ¡Al final de los 5 mundos te espera el trofeo de gran lector!", color = TintaCamino.copy(alpha = .75f),
@@ -250,14 +226,21 @@ private fun FranjaMundo(unidad: UnidadCamino, colores: Pair<Color, Color>, onCli
         .padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("MUNDO ${unidad.orden}", color = Color.White.copy(alpha = .8f), fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+            // Cinta dorada con el número del mundo.
+            Text("MUNDO ${unidad.orden}", color = Color(0xFF5A3B00), fontSize = 12.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp,
+                modifier = Modifier.clip(RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp, topEnd = 4.dp, bottomEnd = 14.dp))
+                    .background(if (unidad.abierto) Color(0xFFFFD447) else Color(0xFFE2E2EA)).padding(horizontal = 10.dp, vertical = 3.dp))
             Text(unidad.nombre, color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Black, lineHeight = 24.sp,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(when {
-                !unidad.abierto -> "🔒 Termina el mundo anterior para abrirlo"
-                unidad.completado -> "⭐ ¡Mundo completado!"
-                else -> "📖 ${unidad.leidos} de ${unidad.paradas.size} cuentos"
-            }, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            if (unidad.abierto && !unidad.completado) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Una piedrita por cuento: doradas las leídas.
+                unidad.paradas.forEach { p ->
+                    Box(Modifier.size(12.dp).clip(CircleShape).background(if (p.leido) Color(0xFFFFD447) else Color.White.copy(alpha = .35f))
+                        .border(1.5.dp, Color.White.copy(alpha = .8f), CircleShape))
+                }
+                Text("  ${unidad.leidos} de ${unidad.paradas.size}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Black)
+            } else Text(if (!unidad.abierto) "🔒 Termina el mundo anterior para abrirlo" else "⭐ ¡Mundo completado!",
+                color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
         // La ilustración del mundo (brújula, lupa, telescopio, idea, corona) en un marco blanco; cerrado, con candado.
         Box(Modifier.size(64.dp)) {
